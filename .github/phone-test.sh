@@ -40,12 +40,12 @@ tap "Add appointment"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; th
 tap "Calendar"; see "Month"; shot 05-month
 tap "Next month"; sleep 1; shot 05b-next; tap "Previous month"
 tap "Week"; shot 06-week
-tap "Day"; shot 07-day; tap "Next day"; see "Ali ko call"; see "Doctor"; shot 08-tomorrow
+tap "Day"; shot 07-day; tap "Next day"; adb shell input swipe 600 1600 600 700; sleep 1; see "Ali ko call"; see "Doctor"; shot 08-tomorrow
 tap "Projects"; see "Product launch"; shot 09-projects
-tap "Product launch"; see "To do"; shot 10-list; tap "Show as board"; shot 11-board; back
+tap "Product launch"; see "To do"; shot 10-list; tap "Show as board"; shot 11-board; back; tap "Work"; see "Ali ko call"; back
 tap "Home"; tap "Send the client proposal"; see "Steps"; shot 12-task
 tap "Date"; sleep 1; shot 13-date; back
-back; tap "Complete Buy groceries"; see "Undo"; shot 14-done; tap "Undo"; see "Buy groceries"
+back; tap "Complete Buy groceries"; tap "Undo"; shot 14-undone; see "Buy groceries"
 tap "Claude"; see "API token"; shot 15-claude
 # a wrong token must be refused by the real Todoist, in plain words
 adb shell input swipe 540 1700 540 900; tap "API token"; typ "0123456789abcdef0123456789abcdef01234567"; back; tap "Connect"; see "did not accept this token"; shot 16-wrong-token
@@ -55,7 +55,7 @@ adb shell cmd uimode night yes; sleep 2; adb shell am start -n $P/.MainActivity;
 
 # the tasks survive a full stop
 adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null
-tap "Calendar"; tap "Day"; tap "Next day"; see "Ali ko call"; shot 21-reopened
+tap "Calendar"; tap "Day"; tap "Next day"; adb shell input swipe 600 1600 600 700; sleep 1; see "Ali ko call"; shot 21-reopened
 
 # the reminder rings at 5 PM tomorrow, and Done on it finishes the task
 adb shell input keyevent HOME; adb root >/dev/null; sleep 3; adb wait-for-device

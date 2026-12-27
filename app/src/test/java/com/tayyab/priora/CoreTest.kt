@@ -52,6 +52,12 @@ class CoreTest {
         assertEquals(sun.plusDays(1), e.on(sun)); assertFalse(e.late(sun)); assertTrue(e.copy(rep = null).over(sun)); assertTrue(e.copy(kind = "task", rep = null).late(sun))
         assertEquals(e, taskOf(JSONObject(e.json().toString())))
     }
+    @Test fun everyIconExists() {
+        val src = java.io.File("src/main/java/com/tayyab/priora").listFiles()!!.filter { it.name != "Icons.kt" }.joinToString("\n") { it.readText() }
+        val used = Regex("\"([a-z]+(?:-[a-z0-9]+)+)\"").findAll(src).map { it.groupValues[1] }.filter { !it.startsWith("s-") && it != "priora-unread" }.toSet() +
+            Regex("(?:Ico|IcoBtn)\\(\"([a-z0-9-]+)\"").findAll(src).map { it.groupValues[1] }
+        assertEquals(emptySet<String>(), used - Ic.names)
+    }
     @Test fun todoist() {
         val local = Db(listOf(Task("t1", "Old", proj = "p1", day = "2026-12-27", dur = 60)), listOf(Project("p1", "New one")))
         val q = Sync.everything(local); assertEquals(2, q.size)

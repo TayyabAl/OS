@@ -3,7 +3,6 @@ package com.tayyab.priora
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +36,7 @@ import java.time.LocalTime
 class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTime? = null, val proj: String? = null, val sec: String? = null, val kind: String? = null)
 
 /** Type a task the way it is said. The parts that are understood light up, and the chips show the result. */
-@Composable fun QuickAdd(d: Draft, close: () -> Unit) {
+@Composable fun QuickAdd(d: Draft, again: (Draft) -> Unit, done: () -> Unit) {
     var s by remember { mutableStateOf(d.text) }; var note by remember { mutableStateOf("") }
     // A choice made with a chip wins over what the text says.
     var due by remember { mutableStateOf(d.due) }; var time by remember { mutableStateOf(d.time) }; var p by remember { mutableStateOf<Int?>(null) }; var rep by remember { mutableStateOf<String?>(null) }
@@ -49,6 +48,8 @@ class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTi
     val fDue = x.due ?: due ?: if (time != null || rep != null || meets) LocalDate.now() else null; val fTime = x.time ?: time; val fP = p ?: x.p ?: 4; val fRep = x.rep ?: rep
     val named = x.project?.let { n -> db.projects.firstOrNull { it.name.equals(n, true) || it.name.replace(" ", "").equals(n, true) } }
     val f = remember { FocusRequester() }; val tint = if (pal.dark) Color(0xFF7DB8FF) else Color(0xFF1F5FE0)
+    // Closing by accident must not lose what was typed.
+    val close = { done(); if (s.isNotBlank()) Store.toast = Store.Toast("Closed without adding") { again(Draft(s, due, time, proj, sec, kindSet)) } }
     fun save() { if (x.title.isBlank()) return
         val pr = if (x.project != null) named?.id ?: if (x.project.equals("inbox", true)) null else Store.addProject(x.project, Colors.keys.elementAt(db.projects.size * 3 % 12)) else proj
         Store.add(Task(Store.id(), x.title, note.trim(), fP, pr, if (x.project == null || pr == proj) sec else null, null, (x.labels + tags).distinct(), fDue?.toString(), if (fDue != null) fTime?.toString()?.take(5) else null, fRep, dur, rem, kind = kind, place = if (meets) place else "", at = System.currentTimeMillis(), order = (db.tasks.maxOfOrNull { it.order } ?: 0) + 1))
@@ -58,11 +59,11 @@ class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTi
         LaunchedEffect(Unit) { delay(120); runCatching { f.requestFocus() } }
         Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 14.dp)) {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) { Kinds.forEach { (k, n, i) -> Chip(n, k == kind, i) { kindSet = k } } }
-            Field(s, { s = it }, if (kind == "task") "Call Ali tomorrow 5pm p1 #Work" else if (kind == "event") "Team meeting Friday 3pm" else "Dentist 5 Jan 11am", Modifier.padding(horizontal = 20.dp).focusRequester(f), 20.sp, FontWeight.Medium, box = false, one = false,
+            Field(s, { v -> if ('\n' in v) save() else s = v }, if (kind == "task") "Call Ali tomorrow 5pm p1 #Work" else if (kind == "event") "Team meeting Friday 3pm" else "Dentist 5 Jan 11am", Modifier.padding(horizontal = 20.dp).focusRequester(f), 20.sp, FontWeight.Medium, box = false, one = false,
                 opt = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), act = KeyboardActions(onDone = { save() }),
                 look = VisualTransformation { t -> TransformedText(buildAnnotatedString { append(t.text); x.spans.forEach { if (it.last < t.text.length) addStyle(SpanStyle(tint, background = tint.copy(alpha = .13f)), it.first, it.last + 1) } }, OffsetMapping.Identity) })
             Field(note, { note = it }, "Note", Modifier.padding(horizontal = 20.dp), 15.sp, box = false, one = false)
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
                 Chip(fDue?.let(::dayName) ?: "Date", fDue != null, "calendar") { pick = "date" }
                 Chip(fTime?.let(::clockText) ?: "Time", fTime != null, "clock") { pick = "time" }
                 if (meets) { Chip(lenText(dur), true, "timer") { pick = "dur" }; Chip(place.ifEmpty { "Place" }, place.isNotEmpty(), "map-pin") { pick = "place" } }

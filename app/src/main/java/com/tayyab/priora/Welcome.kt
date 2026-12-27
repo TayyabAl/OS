@@ -71,13 +71,13 @@ var step by mutableIntStateOf(0)
 
 private fun samples(d: Db): Db {
     val n = LocalDate.now(); val at = System.currentTimeMillis()
-    val p = listOf(Project("s-w", "Work", "red", 1, sample = true), Project("s-h", "Home", "sky_blue", 2, sample = true), Project("s-l", "Product launch", "yellow", 3, sample = true), Project("s-f", "Health", "mint_green", 4, sample = true))
+    val p = listOf(Project("s-w", "Work", "red", 1, sample = true), Project("s-h", "House", "sky_blue", 2, sample = true), Project("s-l", "Product launch", "yellow", 3, sample = true), Project("s-f", "Health", "mint_green", 4, sample = true))
     val s = listOf(Section("s-1", "To do", "s-l", 1), Section("s-2", "Doing", "s-l", 2), Section("s-3", "Review", "s-l", 3)); var o = 0L
     fun t(id: String, x: String, p: Int, pr: String?, day: Int?, time: String? = null, rep: String? = null, sec: String? = null, dur: Int = 30, l: List<String> = emptyList(), par: String? = null, done: Boolean = false, note: String = "", k: String = "task", pl: String = "") =
         Task("s-t$id", x, note, p, pr, sec, par, l, day?.let { n.plusDays(it.toLong()).toString() }, time, rep, dur, 10, null, done, if (done) at - o * 3_600_000L % 80_000_000L else 0, at, ++o, sample = true, kind = k, place = pl)
     return d.copy(projects = d.projects + p, sections = d.sections + s, tasks = d.tasks + listOf(
         t("1", "Send the client proposal", 1, "s-w", 0, "15:00", dur = 60, l = listOf("computer"), note = "Use the new price list."), t("2", "Check the numbers", 4, "s-w", null, par = "s-t1", done = true), t("3", "Export as PDF", 4, "s-w", null, par = "s-t1"),
-        t("4", "Team stand-up", 3, "s-w", 0, "10:00", "every weekday", k = "event"), t("5", "Walk 30 minutes", 4, "s-f", 0, "18:30", "every day"), t("6", "Pay the electricity bill", 1, "s-h", -1), t("7", "Buy groceries", 3, "s-h", 0, l = listOf("errands")),
+        t("4", "Team stand-up", 3, "s-w", if (n.dayOfWeek.value > 5) 8 - n.dayOfWeek.value else 0, "10:00", "every weekday", k = "event"), t("5", "Walk 30 minutes", 4, "s-f", 0, "18:30", "every day"), t("6", "Pay the electricity bill", 1, "s-h", -1), t("7", "Buy groceries", 3, "s-h", 0, l = listOf("errands")),
         t("8", "Meet Ali about the site", 2, "s-w", 1, "11:00", dur = 90, k = "event", pl = "Blue Area, Islamabad"), t("9", "Dentist", 2, "s-f", 3, "13:00", dur = 45, l = listOf("errands"), k = "appointment", pl = "Clinic, first floor"), t("10", "Write the launch page", 1, "s-l", 2, "09:30", sec = "s-2", dur = 120), t("11", "Choose three photos", 3, "s-l", 4, sec = "s-1"),
         t("12", "Price list check", 2, "s-l", 1, sec = "s-3"), t("13", "Invite the first ten customers", 2, "s-l", 5, sec = "s-1", l = listOf("phone")), t("14", "Renew the car insurance", 2, "s-h", 6), t("15", "Read about SQL window functions", 4, null, null), t("16", "Call the plumber", 3, null, null, l = listOf("phone")),
         t("17", "Book the venue", 2, "s-l", 0, done = true, sec = "s-3"), t("18", "Weekly report", 2, "s-w", 4, "16:00", "every week", dur = 60)))

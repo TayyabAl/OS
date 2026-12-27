@@ -78,7 +78,7 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
             LaunchedEffect(at) { if (pager.currentPage != at) pager.animateScrollToPage(at) }
             LaunchedEffect(pager.settledPage) { val m = base.plusMonths(pager.settledPage.toLong()); if (m != YearMonth.from(nav.day)) nav.day = if (m == YearMonth.from(now)) now else m.atDay(minOf(nav.day.dayOfMonth, m.lengthOfMonth())) }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                HorizontalPager(pager, beyondViewportPageCount = 1) { Month(base.plusMonths(it.toLong()), nav) }
+                HorizontalPager(pager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { Month(base.plusMonths(it.toLong()), nav) }
                 Rule(Modifier.padding(top = 8.dp)); Agenda(day, nav); if (!Store.db.phoneCal) PhoneCalOffer { ask.launch(Manifest.permission.READ_CALENDAR) }
                 Spacer(Modifier.height(pad.calculateBottomPadding()))
             }
@@ -125,7 +125,7 @@ private class Block(val from: Int, val to: Int, val task: Task?, val event: Even
     Column(Modifier.fillMaxSize()) {
         if (!wide) Row(Modifier.padding(start = 44.dp, end = 8.dp)) { days.forEach { d -> Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { nav.day = d; nav.calMode = "Day" }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Txt(fmt(d, "EEE"), 13.sp, c = pal.mut, max = 1); Box(Modifier.size(28.dp).background(if (d == now) pal.ink else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 14.sp, FontWeight.SemiBold, if (d == now) pal.onInk else pal.ink) } } } }
-        Row(Modifier.padding(start = if (wide) 0.dp else 44.dp, end = 8.dp, bottom = 6.dp)) { days.forEach { d ->
+        Row(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(start = if (wide) 0.dp else 44.dp, end = 8.dp, bottom = 6.dp)) { days.forEach { d ->
             val l = tasksOn(d, db.tasks).filter { it.time == null }; val e = events.filter { it.on(d) && it.allDay }
             Column(Modifier.weight(1f).padding(horizontal = 1.dp), Arrangement.spacedBy(2.dp)) {
                 if (wide) { e.forEach { EventRow(it, d) }; l.forEach { key(it.id) { Row_(it, nav, showDate = false) } } }
