@@ -52,6 +52,10 @@ sleep 4
 page go:settings; see "Bank SMS"; shot 6-settings
 tap "Turn on"; page go:money; see "IMTIAZ"; shot 7-sms-added
 
+# forms, and the dark look
+page new:txn; see "Amount"; shot 7b-form; adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
+adb shell cmd uimode night yes; sleep 3; page go:today; see "Left this month"; shot 7c-dark; adb shell cmd uimode night no; sleep 2
+
 # the data survives a full stop
 adb shell am force-stop $P; sleep 1
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5
