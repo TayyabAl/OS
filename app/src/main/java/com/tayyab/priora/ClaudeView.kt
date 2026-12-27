@@ -43,7 +43,8 @@ object Claude {
     val c = LocalContext.current; val on = Store.connected; var token by remember { mutableStateOf("") }; var err by remember { mutableStateOf<String?>(null) }; var off by remember { mutableStateOf(false) }
     if (off) Sure("Disconnect Todoist?", "Your tasks stay on this phone. Claude will no longer see changes you make here.", "Disconnect", { off = false }) { Store.disconnect() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-        Hero("Claude", if (on) "Tell Claude what you need to do. It writes to your Todoist account, and it appears here." else "Connect once, then say \"meeting with Ali on Friday at 3\" or \"add milk to the groceries\", and it appears here.", pad.calculateTopPadding())
+        Hero("Claude", if (on) "Tell Claude what you need to do. It writes to your Todoist account, and it appears here." else "Connect once, then say \"meeting with Ali on Friday at 3\" or \"add milk to the groceries\", and it appears here.", pad.calculateTopPadding(), { nav.back() })
+        Card {
         if (on) {
             val w = Store.db.queue.size
             Row(Modifier.fillMaxWidth().padding(20.dp).background(pal.soft, RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -71,6 +72,7 @@ object Claude {
             Row(Modifier.fillMaxWidth().clickable { Claude.ask(c, text + if (q.startsWith("Break")) "" else t) }.heightIn(min = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico(icon, 21.dp); Txt(q, 16.sp, m = Modifier.weight(1f)); Ico("chevron-right", 18.dp, pal.mut) }
         Txt(if (on) "The question opens in the Claude app. You send it from there." else "The question opens in the Claude app with a copy of your open tasks. You send it from there.", 13.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
         if (on) Lnk("Disconnect Todoist", Modifier.padding(start = 12.dp), pal.mut) { off = true }
+        }
         Spacer(Modifier.height(pad.calculateBottomPadding()))
     }
 }

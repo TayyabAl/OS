@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,28 +39,45 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.todo.filter { !it.done
 @Composable fun Projects(nav: Nav, pad: PaddingValues) {
     val db = Store.db; var new by remember { mutableStateOf(false) }; if (new) EditProject(null, { new = false }) { nav.go("project", it) }
     val left = db.todo.count { !it.done && it.parent == null }; val late = db.todo.count { it.late() && it.parent == null }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
-        item { Hero("Projects", "${plural(left, "open task")}${if (late > 0) ", $late overdue" else ""}", pad.calculateTopPadding()) { IcoBtn("search", "Search", Color.White) { nav.go("search") } } }
-        items(Smarts) { s -> val n = if (s.id == "done") 0 else smartTasks(s.id).size
-            Row(Modifier.fillMaxWidth().clickable { nav.go("list", s.id) }.heightIn(min = 52.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico(s.icon, 22.dp, s.color); Txt(s.name, 16.sp, m = Modifier.weight(1f)); if (n > 0) Txt("$n", 15.sp, c = pal.mut) } }
-        item { Head("Your projects") { IcoBtn("plus", "New project") { new = true } } }
-        if (db.projects.isEmpty()) item { Empty("No projects yet", "A project holds the tasks for one goal, such as a job search or a house move."); Btn2("New project", Modifier.padding(horizontal = 20.dp), "plus") { new = true } }
-        items(db.projects, { it.id }) { p -> val all = db.todo.filter { it.proj == p.id && it.parent == null && !it.hist }; val d = all.count { it.done }; val left = all.size - d; val late = all.count { it.late() }
-            Row(Modifier.animateItem().fillMaxWidth().clickable { nav.go("project", p.id) }.padding(horizontal = 20.dp, vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    @Composable fun line(icon: String, c: Color, name: String, n: Int, on: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = on).heightIn(min = 52.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico(icon, 22.dp, c); Txt(name, 16.sp, m = Modifier.weight(1f), max = 1); if (n > 0) Txt("$n", 15.sp, c = pal.mut) }
+    Column(Modifier.fillMaxSize()) { Hero("Lists", plural(left, "open task") + if (late > 0) ", $late overdue" else "", pad.calculateTopPadding()) { IcoBtn("search", "Search", pal.onWall) { nav.go("search") }; IcoBtn("plus", "New project", pal.onWall) { new = true } }
+    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
+        item { Card { Smarts.forEach { s -> line(s.icon, s.color, s.name, if (s.id == "done") 0 else smartTasks(s.id).size) { nav.go("list", s.id) } }; line("basket", Color(0xFF4CAF6D), "Groceries", Shop.open().size) { nav.go("grocery") } } }
+        item { Head("Projects") }
+        item { Card { if (db.projects.isEmpty()) { Empty("No projects yet", "A project holds the tasks for one goal, such as a job search or a house move."); Btn2("New project", Modifier.padding(start = 20.dp, bottom = 12.dp), "plus") { new = true } }
+            db.projects.forEach { p -> val all = db.todo.filter { it.proj == p.id && it.parent == null && !it.hist }; val d = all.count { it.done }; val left = all.size - d; val late = all.count { it.late() }
+            Row(Modifier.fillMaxWidth().clickable { nav.go("project", p.id) }.padding(horizontal = 20.dp, vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).background(colorOf(p.color), RoundedCornerShape(11.dp)), Alignment.Center) { Txt(p.name.take(1).uppercase(), 18.sp, FontWeight.SemiBold, onColor(colorOf(p.color))) }
                 Column(Modifier.weight(1f)) { Txt(p.name, 16.sp, FontWeight.Medium, max = 1); Txt((if (all.isEmpty()) "No tasks yet" else if (left == 0) "All done" else plural(left, "task") + " left") + if (late > 0) ", $late overdue" else "", 13.sp, c = pal.mut)
                     if (all.isNotEmpty()) Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(5.dp).background(pal.line, RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxWidth(d / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(3.dp))) } }
-            } }
-        if (db.filters.isNotEmpty()) item { Head("Filters"); db.filters.forEach { x -> Row(Modifier.fillMaxWidth().clickable { nav.go("filter", x.name) }.heightIn(min = 52.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico("search", 20.dp, pal.mut); Txt(x.name, 16.sp, m = Modifier.weight(1f)); Ico("chevron-right", 18.dp, pal.mut) } } }
+            } } } }
+        if (db.filters.isNotEmpty()) { item { Head("Filters") }; item { Card { db.filters.forEach { x -> line("search", pal.mut, x.name, 0) { nav.go("filter", x.name) } } } } }
         val labels = db.todo.filter { !it.done }.flatMap { it.labels }.groupingBy { it }.eachCount().toSortedMap()
-        if (labels.isNotEmpty()) item { Head("Tags"); FlowRow(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { labels.forEach { (l, n) -> Chip("$l  $n", icon = "tag") { nav.go("label", l) } } } }
-    }
+        if (labels.isNotEmpty()) { item { Head("Tags") }; item { Card { FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { labels.forEach { (l, n) -> Chip("$l  $n", icon = "tag") { nav.go("label", l) } } } } } }
+    } }
 }
 
-@Composable fun Top(title: String, nav: Nav, right: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { IcoBtn("arrow-left", "Back") { nav.back() }; Txt(title, 20.sp, FontWeight.SemiBold, m = Modifier.weight(1f).padding(start = 4.dp), max = 1); right() }
+/** Everything that is not a list of tasks. */
+@Composable fun More(nav: Nav, pad: PaddingValues) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { Hero("More", "", pad.calculateTopPadding())
+    @Composable fun line(icon: String, c: Color, name: String, sub: String, on: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = on).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Box(Modifier.size(42.dp).background(c.copy(alpha = .16f), RoundedCornerShape(12.dp)), Alignment.Center) { Ico(icon, 21.dp, c) }; Column(Modifier.weight(1f)) { Txt(name, 16.sp, FontWeight.Medium); Txt(sub, 14.sp, c = pal.mut, max = 1) }; Ico("chevron-right", 18.dp, pal.mut) }
+    Card { line("basket", Color(0xFF4CAF6D), "Groceries", Shop.open().size.let { if (it == 0) "Your list is empty" else plural(it, "thing") + " to buy" }) { nav.go("grocery") }; line("hash", Color(0xFF12A5A0), "Counters", "Repetitions and numbers") { nav.focusTab = "Counter"; nav.tab("focus") }; line("sparkles", Color(0xFF8E6BFF), "Claude", if (Store.connected) "Connected" else "Let Claude add tasks, free") { nav.go("claude") } }
+    Card { line("palette", Color(0xFFE85BB4), "Themes and wallpapers", Store.db.theme) { nav.go("themes") }; line("fingerprint", Color(0xFF3569F0), "App lock", if (Lock.on) "On" else "PIN and fingerprint") { nav.go("security") } }
+    Card { line("circle-check", Color(0xFF22A565), "Completed", "What you have finished") { nav.go("list", "done") }; line("download", Color(0xFFF08A00), "Backup and restore", "Keep a copy of everything") { nav.go("backup") }; line("settings", Color(0xFF6B6B72), "Settings", "Goal, reminders, name") { nav.go("me") } }
+    Txt("TAYNUM. Prepared by Tayyab Shoukat.", 13.sp, c = pal.onWall.copy(alpha = .8f), m = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)); Spacer(Modifier.height(pad.calculateBottomPadding())) }
 
-@Composable fun Menu(icon: String, label: String, items: List<Pair<String, () -> Unit>>) { var open by remember { mutableStateOf(false) }
-    Box { IcoBtn(icon, label) { open = true }; DropdownMenu(open, { open = false }, containerColor = pal.sheet) { items.forEach { (s, f) -> DropdownMenuItem({ Text(s, fontSize = 16.sp) }, { open = false; f() }) } } } }
+@Composable fun Security(nav: Nav, pad: PaddingValues) { val c = LocalContext.current; var set by remember { mutableStateOf(false) }; var off by remember { mutableStateOf(false) }
+    if (off) Sure("Turn off the lock?", "Anyone who opens this phone can then read your tasks.", "Turn off", { off = false }) { Lock.remove() }
+    Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).verticalScroll(rememberScrollState())) { Top(if (set) "" else "App lock", nav)
+        if (set) { Spacer(Modifier.height(30.dp)); PinPad("Choose a PIN", true, { Lock.set(it); set = false; Store.toast = Store.Toast("The app is locked with your PIN"); true }) }
+        else { Txt(if (Lock.on) "TAYNUM asks for your PIN when you open it, or come back after half a minute." else "Lock the app with four digits. If your phone has a fingerprint, you can use that too.", 16.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            if (Lock.on) { if (Lock.hasFinger(c)) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Open with fingerprint", 16.sp, m = Modifier.weight(1f)); Onoff(Lock.finger) { Lock.useFinger(it) } }; Btn2("Change PIN", Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) { set = true }; Btn2("Turn off the lock", Modifier.fillMaxWidth().padding(horizontal = 20.dp), c = Prio[0]) { off = true } }
+            else Btn("Set a PIN", Modifier.fillMaxWidth().padding(20.dp)) { set = true }
+            Txt("A forgotten PIN can't be recovered. Then only clearing the app's data opens it again, so keep a backup.", 14.sp, c = pal.mut, m = Modifier.padding(20.dp)) } } }
+
+@Composable fun Top(title: String, nav: Nav, right: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { val c = if (LocalCard.current) pal.onWall else pal.ink; IcoBtn("arrow-left", "Back", c) { nav.back() }; Txt(title, if (LocalCard.current) 25.sp else 20.sp, FontWeight.SemiBold, c, m = Modifier.weight(1f).padding(start = 4.dp), max = 1); right() }
+
+@Composable fun Menu(icon: String, label: String, items: List<Pair<String, () -> Unit>>, c: Color = if (LocalCard.current) pal.onWall else pal.ink) { var open by remember { mutableStateOf(false) }
+    Box { IcoBtn(icon, label, c) { open = true }; DropdownMenu(open, { open = false }, containerColor = pal.sheet) { items.forEach { (s, f) -> DropdownMenuItem({ Text(s, fontSize = 16.sp) }, { open = false; f() }) } } } }
 
 @Composable fun SmartList(id: String, nav: Nav, pad: PaddingValues) {
     val s = Smarts.first { it.id == id }; var sort by remember { mutableStateOf("Smart") }; val l = smartTasks(id)
@@ -85,15 +104,15 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.todo.filter { !it.done
     if (del) Sure("Delete ${p.name}?", "Its ${plural(all.size, "task")} will be deleted too" + if (Store.connected) ", also in Todoist." else ".", "Delete", { del = false }) { nav.back(); Store.deleteProject(id) }
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
         Top(p.name, nav) {
-            IcoBtn(if (p.board) "list" else "columns-3", if (p.board) "Show as list" else "Show as board") { Store.changeProject(id) { it.copy(board = !it.board) } }
+            IcoBtn(if (p.board) "list" else "columns-3", if (p.board) "Show as list" else "Show as board", pal.onWall) { Store.changeProject(id) { it.copy(board = !it.board) } }
             Menu("ellipsis", "Project options", listOf<Pair<String, () -> Unit>>("New section" to { sec = true }, "Edit name and color" to { edit = true }, "Copy project" to { val n = Store.copyProject(id); nav.back(); nav.go("project", n); Store.toast = Store.Toast("Copied, with every task open again") }) + listOf("Smart", "Priority", "Name", "Newest", "My order").filter { it != p.sort }.map { s -> "Sort: $s" to { Store.changeProject(id) { it.copy(sort = s) } } } + ("Delete project" to { del = true }))
         }
-        if (all.isNotEmpty()) Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { Txt("${done.size} of ${all.size} done", 14.sp, c = pal.mut); Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).background(pal.line, RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxWidth(done.size / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(4.dp))) } }
+        if (all.isNotEmpty()) Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { Txt("${done.size} of ${all.size} done", 14.sp, c = pal.onWall.copy(alpha = .8f)); Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).background(pal.card, RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxWidth(done.size / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(4.dp))) } }
         if (p.board) LazyRow(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items((listOf<Section?>(null) + secs).filter { it != null || secs.isEmpty() || open.any { t -> t.sec == null } }, { it?.id ?: "none" }) { s -> val l = open.filter { it.sec == s?.id }
                 Column(Modifier.width(288.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Txt(s?.name ?: "No section", 16.sp, FontWeight.SemiBold); Txt("${l.size}", 15.sp, c = pal.mut, m = Modifier.padding(start = 8.dp).weight(1f)); IcoBtn("plus", "Add a task to ${s?.name ?: "this project"}") { nav.add(proj = id, sec = s?.id) } }
-                    LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(8.dp)) { items(l, { it.id }) { t -> Box(Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, pal.line, RoundedCornerShape(14.dp))) { Plain(t, nav, showProject = false, bg = pal.sheet) } } } } }
+                    Row(Modifier.padding(bottom = 6.dp).background(pal.card, RoundedCornerShape(12.dp)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { Txt(s?.name ?: "No section", 16.sp, FontWeight.SemiBold); Txt("${l.size}", 15.sp, c = pal.mut, m = Modifier.padding(start = 8.dp).weight(1f)); IcoBtn("plus", "Add a task to ${s?.name ?: "this project"}") { nav.add(proj = id, sec = s?.id) } }
+                    LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(8.dp)) { items(l, { it.id }) { t -> Box(Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, pal.line, RoundedCornerShape(14.dp))) { Plain(t, nav, showProject = false, bg = pal.card) } } } } }
             item { Btn2("New section", icon = "plus") { sec = true } }
         } else LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
             if (all.isEmpty() && secs.isEmpty()) item { Empty("No tasks yet", "Tap + to add the first task of this project.") }

@@ -1,18 +1,22 @@
 package com.tayyab.priora
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
+import android.media.ExifInterface
+import android.net.Uri
 import android.util.LruCache
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.sin
@@ -40,9 +45,18 @@ class Light(val x: Float, val y: Float, val r: Float, val c: Long, val a: Float)
 object Painter {
     private val cache = object : LruCache<String, ImageBitmap>(48 * 1024) { override fun sizeOf(k: String, v: ImageBitmap) = v.width * v.height * 4 / 1024 }
     private fun key(t: Theme, s: IntSize, x: Float?) = "${t.name}/${s.width}/${s.height}/$x"
-    /** [orbX] moves the moon or sun aside where a button is in its place. */
-    fun make(t: Theme, s: IntSize, orbX: Float?): ImageBitmap = cache.get(key(t, s, orbX)) ?: bitmap(t, s.width, s.height, orbX).asImageBitmap().also { cache.put(key(t, s, orbX), it) }
-    fun bitmap(t: Theme, w: Int, h: Int, orbX: Float? = null): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { paint(Canvas(it), w.toFloat(), h.toFloat(), t.scene, orbX) }
+    /** The wallpaper of [t] for a place of size [s]. Pictures fill it from the bottom, where their subject is. */
+    fun make(t: Theme, s: IntSize): ImageBitmap = cache.get(key(t, s, null)) ?: wall(t, s.width, s.height).asImageBitmap().also { cache.put(key(t, s, null), it) }
+    fun wall(t: Theme, w: Int, h: Int): Bitmap {
+        if (t.scene != null) return bitmap(t, w, h)
+        val c = Store.app; val o = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
+        fun read() = if (t.file.isNotEmpty()) BitmapFactory.decodeFile(File(c.filesDir, t.file).path, o) else BitmapFactory.decodeResource(c.resources, t.img, o)
+        read(); o.inJustDecodeBounds = false; var q = 1; while (o.outWidth / (q * 2) >= w && o.outHeight / (q * 2) >= h) q *= 2; o.inSampleSize = q
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val b = read() ?: return out.also { it.eraseColor(t.base.toArgb()) }
+        val z = maxOf(w / b.width.toFloat(), h / b.height.toFloat()); val x = (w - b.width * z) / 2; val y = if (t.file.isEmpty()) h - b.height * z else (h - b.height * z) / 2
+        Canvas(out).drawBitmap(b, null, RectF(x, y, x + b.width * z, y + b.height * z), Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)); b.recycle(); return out
+    }
+    fun bitmap(t: Theme, w: Int, h: Int, orbX: Float? = null): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { paint(Canvas(it), w.toFloat(), h.toFloat(), t.scene!!, orbX) }
 
     private fun rnd(n: Float): Float { val v = sin(n * 127.1) * 43758.5453; return (v - floor(v)).toFloat() }
     private fun jag(x: Float): Float { val i = floor(x); val f = x - i; return rnd(i) * (1 - f) + rnd(i + 1) * f }
@@ -81,18 +95,35 @@ object Painter {
     }
 }
 
-/** Draw the scene of [t] behind whatever this is put on. It is painted once, away from the screen's thread, and then kept. */
-@Composable fun Modifier.scene(t: Theme, orbX: Float? = null): Modifier {
+/** Put the wallpaper of [t] behind this. It is painted once, away from the screen's thread, and then kept. */
+@Composable fun Modifier.wall(t: Theme, dark: Boolean = pal.dark): Modifier {
     var size by remember { mutableStateOf(IntSize.Zero) }; var img by remember(t) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(t, size) { if (size.width > 0 && size.height > 0) img = withContext(Dispatchers.Default) { Painter.make(t, size, orbX) } }
-    val a by animateFloatAsState(if (img != null) 1f else 0f, tween(260), label = "scene"); val base = Color(0xFF000000 or t.scene.sky.first)
-    return onSizeChanged { size = it }.drawBehind { drawRect(base); img?.let { drawImage(it, alpha = a) } }
+    LaunchedEffect(t, size) { if (size.width > 0 && size.height > 0) img = withContext(Dispatchers.Default) { runCatching { Painter.make(t, size) }.getOrNull() } }
+    val a by animateFloatAsState(if (img != null) 1f else 0f, tween(320), label = "wall"); val base = t.base
+    // At night a light picture is dimmed, and a photo is always quietened a little so words can be read on it.
+    val veil = if (dark && t.pale) Color(0xFF0B0C10).copy(alpha = .74f) else if (dark) Color.Black.copy(alpha = .28f) else if (t.file.isNotEmpty()) (if (t.pale) Color.White.copy(alpha = .25f) else Color.Black.copy(alpha = .25f)) else Color.Transparent
+    return onSizeChanged { size = it }.drawBehind { drawRect(base); img?.let { drawImage(it, alpha = a) }; drawRect(veil) }
 }
 
-/** A title on the theme's scene, with the page rising over it. */
-@Composable fun Hero(title: String, sub: String, top: androidx.compose.ui.unit.Dp, right: @Composable RowScope.() -> Unit = {}) = Column(Modifier.fillMaxWidth().scene(LocalTheme.current, .66f)) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = top + 10.dp), verticalAlignment = Alignment.CenterVertically) { Txt(title, 30.sp, FontWeight.SemiBold, Color.White, Modifier.weight(1f), lh = 36.sp); right() }
-    Txt(sub, 15.sp, c = Color.White.copy(alpha = .85f), m = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 26.dp)); Lip()
+/** The title of a page, straight on the wallpaper. */
+@Composable fun Hero(title: String, sub: String, top: androidx.compose.ui.unit.Dp, back: (() -> Unit)? = null, right: @Composable RowScope.() -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(top = top + 8.dp, bottom = 8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = if (back != null) 6.dp else 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) { if (back != null) IcoBtn("arrow-left", "Back", pal.onWall, on = back); Txt(title, if (back != null) 26.sp else 32.sp, FontWeight.SemiBold, pal.onWall, Modifier.weight(1f), max = 1, lh = 38.sp); right() }
+    if (sub.isNotEmpty()) Txt(sub, 15.sp, c = pal.onWall.copy(alpha = .8f), m = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp))
 }
-/** The rounded top edge of the page. */
-@Composable fun Lip() = Box(Modifier.fillMaxWidth().height(24.dp).background(pal.bg, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)))
+
+/** Take the user's picture in: a copy the size of a screen, how light its top is, and its strongest colour. */
+fun usePhoto(c: Context, u: Uri): Boolean = runCatching {
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; c.contentResolver.openInputStream(u)!!.use { BitmapFactory.decodeStream(it, null, o) }
+    o.inJustDecodeBounds = false; o.inSampleSize = 1; while (o.outWidth / (o.inSampleSize * 2) >= 1080 && o.outHeight / (o.inSampleSize * 2) >= 1600) o.inSampleSize *= 2
+    var b = c.contentResolver.openInputStream(u)!!.use { BitmapFactory.decodeStream(it, null, o) }!!
+    val turn = c.contentResolver.openInputStream(u)!!.use { when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f } }
+    if (turn != 0f) b = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(turn) }, true)
+    val z = minOf(1f, 2400f / maxOf(b.width, b.height)); if (z < 1) b = Bitmap.createScaledBitmap(b, (b.width * z).toInt(), (b.height * z).toInt(), true)
+    val name = "photo-${System.currentTimeMillis()}.jpg"; File(c.filesDir, name).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+    val s = Bitmap.createScaledBitmap(b, 24, 48, true); var lum = 0f; var n = 0; val hsv = FloatArray(3); val bins = FloatArray(12); val hue = FloatArray(12)
+    for (y in 0 until 48) for (x in 0 until 24) { val p = s.getPixel(x, y); if (y < 20) { val k = Color(p); lum += .299f * k.red + .587f * k.green + .114f * k.blue; n++ }
+        android.graphics.Color.colorToHSV(p, hsv); val w = hsv[1] * hsv[2]; val i = (hsv[0] / 30).toInt().coerceIn(0, 11); bins[i] += w; hue[i] += hsv[0] * w }
+    val i = bins.indices.maxBy { bins[it] }; val h = if (bins[i] > 6f) hue[i] / bins[i] else 215f
+    val ac = android.graphics.Color.HSVToColor(floatArrayOf(h, .68f, .55f)).toLong() and 0xFFFFFF; val old = Store.db.photo
+    Store.edit { it.copy(theme = "Photo", photo = name, photoPale = lum / n > .56f, photoAc = ac) }; if (old.isNotEmpty()) File(c.filesDir, old).delete(); true
+}.getOrDefault(false)

@@ -22,8 +22,7 @@ import java.time.ZoneId
 object Alarms {
     private const val MAX = 80
 
-    fun channel(c: Context) = c.getSystemService(NotificationManager::class.java)
-        .createNotificationChannel(NotificationChannel("tasks", "Task reminders", NotificationManager.IMPORTANCE_HIGH))
+    fun channel(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(NotificationChannel("tasks", "Task reminders", NotificationManager.IMPORTANCE_HIGH), NotificationChannel("next", "Next task countdown", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) }))
 
     fun allowed(c: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
@@ -32,7 +31,7 @@ object Alarms {
 
     /** Set the next alarms again from the tasks as they are now. */
     @Synchronized fun plan() {
-        val c = Store.app; val db = Store.db; runCatching { TodayWidget.draw(c) }; val am = c.getSystemService(AlarmManager::class.java)
+        val c = Store.app; val db = Store.db; runCatching { TodayWidget.draw(c); NextWidget.draw(c) }; val am = c.getSystemService(AlarmManager::class.java)
         val now = LocalDateTime.now(); val list = ArrayList<Pair<LocalDateTime, Intent>>()
         if (db.reminders) db.todo.filter { !it.done && it.rem != null && it.time != null && it.due != null }.forEach { t ->
             val clock = t.clock ?: return@forEach; var at = t.on()!!.atTime(clock).minusMinutes(t.rem!!.toLong())
@@ -41,6 +40,9 @@ object Alarms {
         }
         if (db.morning && db.welcomed) for (i in 0L..6L) LocalDate.now().plusDays(i).atTime(LocalTime.of(8, 0)).let {
             if (it > now) list += it to Intent(c, AlarmReceiver::class.java).putExtra("morning", true) }
+        db.focus.takeIf { it.phase.isNotEmpty() && it.end > 0 }?.let { list += LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.end), ZoneId.systemDefault()) to Intent(c, AlarmReceiver::class.java).putExtra("focus", true) }
+        val next = upcoming(db); if (next != null) list += LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(next.at + 500), ZoneId.systemDefault()) to Intent(c, AlarmReceiver::class.java).putExtra("next", true)
+        runCatching { pinned(c, db, next) }
         for (n in 0 until MAX) pi(c, n)?.let { am.cancel(it); it.cancel() }
         list.sortedBy { it.first }.take(MAX).forEachIndexed { n, (at, i) ->
             val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(); val p = pi(c, n, i)!!
@@ -51,15 +53,25 @@ object Alarms {
         }
     }
 
-    fun show(c: Context, id: Int, title: String, text: String, task: String?) {
+    private var shown = ""
+    /** One quiet notification that stays: the running focus timer, or the next task, counting down by itself. */
+    private fun pinned(c: Context, db: Db, next: Upcoming?) { val nm = c.getSystemService(NotificationManager::class.java); val f = db.focus; val run = f.phase.isNotEmpty() && f.end > 0
+        val end = if (run) f.end else next?.at ?: 0; val title = if (run) f.phase else next?.task?.t ?: ""
+        if (!allowed(c) || end == 0L || !run && !db.pinNext) { nm.cancel(2); shown = ""; return }
+        val k = "$title$end"; if (k == shown) return; shown = k
+        nm.notify(2, NotificationCompat.Builder(c, "next").setSmallIcon(R.drawable.icon_mono).setContentTitle(title).setContentText(if (run) "Round ${f.round} of ${f.rounds}" else "Next, at " + clockText(LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(end), ZoneId.systemDefault()).toLocalTime()))
+            .setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(end - System.currentTimeMillis() + 1000).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setColor(0xFFE2B04A.toInt()).setColorized(true)
+            .setContentIntent(PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java).setAction("pinned").apply { if (run) putExtra("go", "focus") else putExtra("task", next!!.task.id) }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()) }
+
+    fun show(c: Context, id: Int, title: String, text: String, task: String?, go: String? = null) {
         if (!allowed(c)) return
-        val open = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction("open-$id").putExtra("task", task).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(c, id, Intent(c, MainActivity::class.java).setAction("open-$id").putExtra("task", task).putExtra("go", go).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(c, "tasks").setSmallIcon(R.drawable.icon_mono).setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
         if (task != null) for ((what, label) in if (Store.task(task)?.meets == true) emptyList() else listOf("done" to "Done", "hour" to "In 1 hour", "tomorrow" to "Tomorrow"))
             n.addAction(0, label, PendingIntent.getBroadcast(c, id, Intent(c, AlarmReceiver::class.java).setAction(what).putExtra("id", task).putExtra("n", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        c.getSystemService(NotificationManager::class.java).notify(id, n.build())
+        c.getSystemService(NotificationManager::class.java).notify(id, n.build().apply { if (task != null && Store.db.insist) flags = flags or android.app.Notification.FLAG_INSISTENT })
     }
 }
 
@@ -73,6 +85,8 @@ class AlarmReceiver : BroadcastReceiver() {
             if (say.isNotEmpty()) Alarms.show(c, 1, "Your day", say.joinToString(", ") + (all.firstOrNull()?.let { ". First: ${it.t}" } ?: ""), null)
             Alarms.plan(); return
         }
+        if (i.getBooleanExtra("focus", false)) { if (!Focus.check()) Alarms.plan(); return }
+        if (i.getBooleanExtra("next", false)) { Alarms.plan(); return }
         val t = Store.task(i.getStringExtra("id")) ?: return
         val n = i.getIntExtra("n", t.id.hashCode())
         val nm = c.getSystemService(NotificationManager::class.java)

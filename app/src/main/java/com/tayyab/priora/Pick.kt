@@ -27,10 +27,10 @@ import java.time.ZoneOffset
 /** A sheet from the bottom with a title. */
 @Composable fun Sheet(title: String, close: () -> Unit, body: @Composable ColumnScope.() -> Unit) =
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(true), containerColor = pal.sheet, contentColor = pal.ink, dragHandle = null, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
+        Fit { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { Txt(title, 18.sp, FontWeight.SemiBold, m = Modifier.weight(1f)); IcoBtn("x", "Close", on = close) }
             body()
-        }
+        } }
     }
 
 @Composable fun Option(s: String, on: Boolean, icon: String? = null, tint: Color = pal.ink, dot: Color? = null, sub: String? = null, click: () -> Unit) =

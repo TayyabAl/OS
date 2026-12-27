@@ -57,24 +57,24 @@ class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTi
 
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(true), containerColor = pal.sheet, contentColor = pal.ink, dragHandle = null, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
         LaunchedEffect(Unit) { delay(120); runCatching { f.requestFocus() } }
-        Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 14.dp)) {
-            Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) { Kinds.forEach { (k, n, i) -> Chip(n, k == kind, i) { kindSet = k } } }
+        Fit { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 18.dp, bottom = 14.dp)) {
+            FlowRow(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { Kinds.forEach { (k, n, i) -> Chip(n, k == kind, i) { kindSet = k } } }
             Field(s, { v -> if ('\n' in v) save() else s = v }, if (kind == "task") "Call Ali tomorrow 5pm p1 #Work" else if (kind == "event") "Team meeting Friday 3pm" else "Dentist 5 Jan 11am", Modifier.padding(horizontal = 20.dp).focusRequester(f), 20.sp, FontWeight.Medium, box = false, one = false,
                 opt = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), act = KeyboardActions(onDone = { save() }),
                 look = VisualTransformation { t -> TransformedText(buildAnnotatedString { append(t.text); x.spans.forEach { if (it.last < t.text.length) addStyle(SpanStyle(tint, background = tint.copy(alpha = .13f)), it.first, it.last + 1) } }, OffsetMapping.Identity) })
-            Field(note, { note = it }, "Note", Modifier.padding(horizontal = 20.dp), 15.sp, box = false, one = false)
+            Field(note, { note = it }, "Add a description", Modifier.padding(horizontal = 20.dp, vertical = 4.dp), 15.sp, one = false)
             FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
                 Chip(fDue?.let(::dayName) ?: "Date", fDue != null, "calendar") { pick = "date" }
                 Chip(fTime?.let(::clockText) ?: "Time", fTime != null, "clock") { pick = "time" }
                 if (meets) { Chip(lenText(dur), true, "timer") { pick = "dur" }; Chip(place.ifEmpty { "Place" }, place.isNotEmpty(), "map-pin") { pick = "place" } }
-                Chip(if (fP == 4) "Priority" else "Priority $fP", fP < 4, "flag", if (fP < 4) Prio[fP - 1] else null) { pick = "prio" }
+                Chip(if (fP == 4) "Priority" else prioText(fP) + " priority", fP < 4, "flag", if (fP < 4) Prio[fP - 1] else null) { pick = "prio" }
                 Chip(x.project?.let { named?.name ?: "New: $it" } ?: Store.project(proj)?.let { q -> q.name + (db.sections.firstOrNull { it.id == sec }?.let { " / ${it.name}" } ?: "") } ?: "Inbox", x.project != null || picked && proj != null, "folder") { pick = "proj" }
                 Chip(fRep?.let(::repText) ?: "Repeat", fRep != null, "repeat") { pick = "rep" }
                 if (fTime != null) Chip(remText(rem), rem != null, "bell") { pick = "rem" }
                 Chip((x.labels + tags).distinct().joinToString(", ").ifEmpty { "Tags" }, x.labels.isNotEmpty() || tags.isNotEmpty(), "tag") { pick = "tags" }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) { Btn2("Close", on = close); Btn("Add $kind", Modifier.weight(1f), x.title.isNotBlank()) { save() } }
-        }
+        } }
     }
     val end = { pick = "" }
     when (pick) {
@@ -84,7 +84,7 @@ class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTi
     }
 }
 
-@Composable fun PickPrio(p: Int, close: () -> Unit, set: (Int) -> Unit) = Sheet("Priority", close) { listOf("Do it first", "Important", "Normal", "No priority").forEachIndexed { i, s -> Option(if (i == 3) s else "Priority ${i + 1}", p == i + 1, "flag", Prio[i], sub = if (i == 3) null else s) { set(i + 1); close() } } }
+@Composable fun PickPrio(p: Int, close: () -> Unit, set: (Int) -> Unit) = Sheet("Priority", close) { listOf("Do it first", "Do it soon", "When there is time", "").forEachIndexed { i, s -> Option(if (i == 3) "No priority" else prioText(i + 1), p == i + 1, "flag", Prio[i], sub = s.ifEmpty { null }) { set(i + 1); close() } } }
 @Composable fun PickRem(r: Int?, close: () -> Unit, set: (Int?) -> Unit) = Sheet("Reminder", close) { listOf(null, 0, 5, 10, 15, 30, 60, 1440).forEach { v -> Option(remText(v), r == v, if (v == null) null else "bell") { set(v); close() } } }
 
 @Composable fun PickLen(n: Int, close: () -> Unit, set: (Int) -> Unit) = Sheet("Length", close) { listOf(15, 30, 45, 60, 90, 120, 180, 240, 480).forEach { v -> Option(lenText(v), n == v) { set(v); close() } } }
@@ -103,7 +103,7 @@ class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTi
     fun ch(f: (Task) -> Task) = Store.change(id, f)
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).imePadding()) {
         Top(Store.task(t.parent)?.t ?: "", nav) {
-            Menu("ellipsis", "Task options", listOfNotNull("Duplicate" to { val n = Store.id(); Store.add(t.copy(id = n, t = "$title copy", done = false, hist = false, at = System.currentTimeMillis())); steps.forEach { Store.add(it.copy(id = Store.id(), parent = n, done = false)) }; nav.back(); Store.toast = Store.Toast("Duplicated") },
+            Menu("ellipsis", "Task options", listOfNotNull(("Focus on this" to { Focus.start("Focus", id); nav.tab("focus"); nav.focusTab = "Focus" }).takeIf { !t.done && !t.meets }, "Duplicate" to { val n = Store.id(); Store.add(t.copy(id = n, t = "$title copy", done = false, hist = false, at = System.currentTimeMillis())); steps.forEach { Store.add(it.copy(id = Store.id(), parent = n, done = false)) }; nav.back(); Store.toast = Store.Toast("Duplicated") },
                 "Ask Claude about it" to { Claude.ask(c, "Help me with this task: \"$title\"." + (if (note.isBlank()) "" else " Notes: $note.") + " Break it into small steps" + if (Store.connected) " and add them as subtasks in my Todoist." else ".") },
                 "Delete ${t.kind}" to { nav.back(); Store.delete(id) }))
         }
@@ -112,7 +112,7 @@ class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTi
                 if (t.meets) Box(Modifier.size(44.dp), Alignment.Center) { Box(Modifier.size(30.dp).background(taskColor(t), RoundedCornerShape(9.dp)), Alignment.Center) { Ico(Kinds.first { it.first == t.kind }.third, 18.dp, onColor(taskColor(t))) } }
                 else Tick(t.done, Prio[t.p - 1], if (t.done) "Reopen" else "Complete", 26.dp) { put(); if (t.done) { if (!t.hist) Store.reopen(id) } else { Store.complete(id); if (t.rep == null) nav.back() } }
                 Field(title, { title = it }, "Task name", Modifier.padding(start = 4.dp), 22.sp, FontWeight.SemiBold, box = false, one = false) }
-            Field(note, { note = it }, "Add a note", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), one = false)
+            Field(note, { note = it }, "Add a description", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), one = false)
             Rule(Modifier.padding(top = 8.dp))
             @Composable fun line(icon: String, label: String, value: String, on: Boolean, tint: Color = pal.ink, click: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = click).heightIn(min = 52.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico(icon, 21.dp, if (on) tint else pal.mut); Txt(label, 16.sp, c = pal.mut, m = Modifier.width(92.dp)); Txt(value, 16.sp, if (on) FontWeight.Medium else FontWeight.Normal, if (on) pal.ink else pal.mut, Modifier.weight(1f), 2) }
             if (!t.hist) {
@@ -123,7 +123,7 @@ class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTi
                 if (t.meets) line("map-pin", "Place", t.place.ifEmpty { "Add a place" }, t.place.isNotEmpty()) { pick = "place" }
                 if (t.time != null) { line("bell", "Reminder", remText(t.rem), t.rem != null) { pick = "rem" }; line("timer", "Length", lenText(t.dur), true) { pick = "dur" } }
                 line("repeat", "Repeat", t.rep?.let(::repText) ?: "Does not repeat", t.rep != null) { pick = "rep" }
-                line("flag", "Priority", if (t.p == 4) "None" else "Priority ${t.p}", t.p < 4, Prio[t.p - 1]) { pick = "prio" }
+                line("flag", "Priority", prioText(t.p), t.p < 4, Prio[t.p - 1]) { pick = "prio" }
                 if (t.parent == null) line("folder", "Project", (p?.name ?: "Inbox") + (Store.db.sections.firstOrNull { it.id == t.sec }?.let { " / ${it.name}" } ?: ""), true, p?.let { colorOf(it.color) } ?: pal.ink) { pick = "proj" }
                 line("tag", "Tags", t.labels.joinToString(", ").ifEmpty { "Add tags" }, t.labels.isNotEmpty()) { pick = "tags" }
             }

@@ -53,7 +53,7 @@ var step by mutableIntStateOf(0)
         }
     }
     Column(Modifier.background(Ink).padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp).navigationBarsPadding()) {
-        Txt("Priora", 44.sp, FontWeight.SemiBold, Color.White, lh = 48.sp)
+        Txt("TAYNUM", 44.sp, FontWeight.SemiBold, Color.White, lh = 48.sp)
         Txt("Every task, project and meeting in one calm place. Type it once, and it lands on the right day.", 17.sp, c = Color(0xFFB9B9BF), m = Modifier.padding(top = 8.dp, bottom = 24.dp), lh = 24.sp)
         Btn("Get started", Modifier.fillMaxWidth(), bg = Color.White, fg = Ink, on = next)
     }
@@ -64,10 +64,10 @@ var step by mutableIntStateOf(0)
     val go = rememberNotify(false) { val s = sample; Store.edit { d -> (if (s) samples(d) else d).copy(name = name.trim(), welcomed = true) } }
     Column(Modifier.fillMaxSize().background(pal.bg).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
         Txt("What should we call you?", 30.sp, FontWeight.SemiBold, m = Modifier.padding(top = 36.dp, bottom = 20.dp), lh = 35.sp); Field(name, { name = it }, "Your name")
-        for ((i, a, b) in listOf(Triple("notebook-pen", "Type it as you say it", "\"Call Ali tomorrow 5pm p1\" or \"Ali ko call kal 5 baje\""), Triple("bell", "Reminders that ring", "Even without internet. Android will ask you to allow them."), Triple("sparkles", "Claude can add tasks", "Connect it later from the Claude tab. It is free.")))
+        for ((i, a, b) in listOf(Triple("notebook-pen", "Type it as you say it", "\"Call Ali tomorrow 5pm p1\" or \"Ali ko call kal 5 baje\""), Triple("bell", "Reminders that ring", "With a gold bar that counts down to the next task."), Triple("sparkles", "Claude can add tasks", "Connect it later from the Claude tab. It is free.")))
             Row(Modifier.padding(top = 24.dp), Arrangement.spacedBy(16.dp)) { Ico(i, 24.dp); Column { Txt(a, 16.sp, FontWeight.SemiBold); Txt(b, 15.sp, c = pal.mut) } }
         Txt("Pick your look", 16.sp, FontWeight.SemiBold, m = Modifier.padding(top = 28.dp, bottom = 12.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) { Themes.forEach { Mini(it, 168.dp, Modifier.width(138.dp)) } }
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) { Themes.forEach { Mini(it, 190.dp, Modifier.width(112.dp)) } }
         Btn("Start", Modifier.fillMaxWidth().padding(top = 28.dp)) { sample = false; go() }; Btn2("Look around with sample tasks", Modifier.fillMaxWidth().padding(top = 10.dp)) { sample = true; go() }
     }
 }

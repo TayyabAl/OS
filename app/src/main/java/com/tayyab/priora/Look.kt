@@ -23,7 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,15 +48,30 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** [ac] is the colour of buttons and of whatever is chosen. */
-data class Pal(val bg: Color, val ink: Color, val mut: Color, val line: Color, val soft: Color, val sheet: Color, val ac: Color, val onAc: Color, val dark: Boolean)
+data class Pal(val bg: Color, val ink: Color, val mut: Color, val line: Color, val soft: Color, val sheet: Color, val ac: Color, val onAc: Color, val dark: Boolean,
+    /** Words and icons straight on the wallpaper, and the cards that lie on it. */
+    val onWall: Color = Color.White, val card: Color = Color.White)
 
 /** A scene and the colours that go with it, by day and by night. */
-class Theme(val name: String, private val ac: Long, private val tint: Long, private val night: Long, private val acNight: Long, val scene: Scene) {
+class Theme(val name: String, private val ac: Long, private val tint: Long, private val night: Long, private val acNight: Long, val scene: Scene? = null, val img: Int = 0, val pale: Boolean = false, val file: String = "") {
     private fun c(v: Long) = Color(0xFF000000 or v)
-    val light = Pal(lerp(Color.White, c(tint), .07f), Color(0xFF141416), lerp(Color(0xFF63636A), c(tint), .08f), lerp(Color(0xFFEAEAED), c(tint), .16f), lerp(Color(0xFFF4F4F6), c(tint), .16f), lerp(Color.White, c(tint), .03f), c(ac), onColor(c(ac)), false)
-    val dark = Pal(lerp(Color(0xFF101012), c(night), .34f), Color(0xFFF3F3F5), lerp(Color(0xFFA3A3AA), c(acNight), .12f), lerp(Color(0xFF2B2B2E), c(night), .5f), lerp(Color(0xFF202023), c(night), .55f), lerp(Color(0xFF1B1B1E), c(night), .5f), c(acNight), onColor(c(acNight)), true)
+    val base get() = if (scene != null) c(scene.sky.first) else if (pale) light.bg else c(night)
+    val light = Pal(lerp(Color.White, c(tint), .07f), Color(0xFF141416), lerp(Color(0xFF63636A), c(tint), .08f), lerp(Color(0xFFEAEAED), c(tint), .16f), lerp(Color(0xFFF4F4F6), c(tint), .16f), lerp(Color.White, c(tint), .03f), c(ac), onColor(c(ac)), false,
+        if (pale) Color(0xFF17181C) else Color.White, Color.White.copy(alpha = .95f))
+    val dark = Pal(lerp(Color(0xFF101012), c(night), .34f), Color(0xFFF3F3F5), lerp(Color(0xFFA3A3AA), c(acNight), .12f), lerp(Color(0xFF2B2B2E), c(night), .5f), lerp(Color(0xFF202023), c(night), .55f), lerp(Color(0xFF1B1B1E), c(night), .5f), c(acNight), onColor(c(acNight)), true,
+        Color.White, lerp(Color(0xFF1C1C1F), c(night), .45f).copy(alpha = .94f))
 }
 val Themes = listOf(
+    Theme("Emerald", 0x0F6B4F, 0xBFE0D0, 0x0B3A2C, 0xE9C46A, img = R.drawable.wall_emerald, pale = false),
+    Theme("Valley", 0x23704F, 0xBBDCC8, 0x143A2A, 0x8FD6AE, img = R.drawable.wall_valley, pale = true),
+    Theme("Horizon", 0xB4482A, 0xF3D9B8, 0x26323C, 0xF2A27C, img = R.drawable.wall_horizon, pale = true),
+    Theme("Strategy", 0x2A2622, 0xE6D6C4, 0x2B2520, 0xE9B566, img = R.drawable.wall_chess, pale = true),
+    Theme("Maple", 0xC4471B, 0xF8CFA8, 0x3A2116, 0xFFA877, img = R.drawable.wall_autumn, pale = true),
+    Theme("Harbour", 0x1C62A0, 0xB9D7EE, 0x122F48, 0x8CC6F5, img = R.drawable.wall_harbour, pale = true),
+    Theme("Coffee", 0x96431F, 0xEBCFA4, 0x372519, 0xEBAA7C, img = R.drawable.wall_coffee, pale = true),
+    Theme("Study", 0x44648A, 0xC4D5E8, 0x1D2C3E, 0xA6C4E8, img = R.drawable.wall_study, pale = true),
+    Theme("Grove", 0x9E3F6A, 0xF3C6D4, 0x352231, 0xF2A3C0, img = R.drawable.wall_grove, pale = true),
+    Theme("Summit", 0x1D3F8F, 0xBDD6F8, 0x16264A, 0xF7C548, img = R.drawable.wall_summit, pale = true),
     Theme("Midnight", 0x2C3E96, 0x8FA0DD, 0x101736, 0x9DB0FF, Scene(false, 3f, 0x070B24 to 0x2B3A7C, listOf(0x33438A, 0x22306B, 0x141F4B, 0x0A1130), orb = Light(0.86f, 0.42f, 0.065f, 0xF3EFE0, 0.5f), stars = true)),
     Theme("Onyx", 0x17171A, 0x8A8A92, 0x1D1D20, 0xF3F3F4, Scene(true, 7f, 0x0B0B0D to 0x1B1B20, listOf(0x3A3A42, 0x26262C, 0x4A4A54, 0x1D1D22, 0x0C0C0E), glow = Light(0.8f, 0.1f, 0.9f, 0x8A8A99, 0.35f))),
     Theme("Ocean", 0x0A5CAD, 0x9CC6F5, 0x0B2A4A, 0x7CC4FF, Scene(true, 2f, 0x04264F to 0x0A5FA8, listOf(0x1279C4, 0x0A5AA0, 0x1C96CF, 0x07427F, 0x032A57), glow = Light(0.85f, 0.05f, 0.8f, 0x7FD8FF, 0.45f))),
@@ -65,6 +82,17 @@ val Themes = listOf(
     Theme("Rose", 0xA93562, 0xF5BFD0, 0x431E2F, 0xFFA9C4, Scene(true, 9f, 0x7D2C4F to 0xE58BA3, listOf(0xD9708F, 0xB14A72, 0xEE9DB0, 0x8F3560, 0x5C1F44), glow = Light(0.8f, 0.05f, 0.8f, 0xFFE0DC, 0.5f))),
     Theme("Jade", 0x0B6B57, 0xA6DCCB, 0x0D3229, 0x74E0C0, Scene(true, 12f, 0x06382F to 0x15846C, listOf(0x1F9E82, 0x0F6F5B, 0x46BFA0, 0x0A4D40, 0x053029), glow = Light(0.85f, 0.05f, 0.8f, 0xC8FFE6, 0.4f))),
     Theme("Glacier", 0x2563A0, 0xB5D5EE, 0x16304A, 0x9CCBF5, Scene(false, 21f, 0x255A8C to 0x9CC3DF, listOf(0x7FAACB, 0x5D8FB9, 0x3A6D9E, 0x1A4670), orb = Light(0.86f, 0.42f, 0.065f, 0xFFFFFF, 0.55f))))
+private var mine: Pair<String, Theme>? = null
+/** The chosen theme. "Photo" is made from the user's own picture. */
+fun theme(): Theme { val d = Store.db; if (d.theme != "Photo" || d.photo.isEmpty()) return Themes.firstOrNull { it.name == d.theme } ?: Themes[0]
+    mine?.let { if (it.first == d.photo) return it.second }
+    fun mix(a: Long, b: Long, t: Float) = listOf(16, 8, 0).fold(0L) { o, s -> o or (((a shr s and 255) * (1 - t) + (b shr s and 255) * t).toLong() shl s) }
+    return Theme("Photo", d.photoAc, mix(d.photoAc, 0xFFFFFF, .7f), mix(d.photoAc, 0, .7f), mix(d.photoAc, 0xFFFFFF, .55f), pale = d.photoPale, file = d.photo).also { mine = d.photo to it } }
+val Gold = Color(0xFFE2B04A)
+/** Rows and headings lie as cards on the wallpaper. */
+val LocalCard = staticCompositionLocalOf { false }
+/** Very large phone text is followed up to a point where buttons still fit. */
+@Composable fun Fit(max: Float = 1.2f, content: @Composable () -> Unit) { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, max)), content = content) }
 val LocalTheme = staticCompositionLocalOf { Themes[0] }
 @Composable fun palOf(t: Theme) = if (when (Store.db.mode) { "Light" -> false; "Dark" -> true; else -> isSystemInDarkTheme() }) t.dark else t.light
 /** Is this colour light enough for dark status bar icons? */
@@ -88,13 +116,13 @@ val Prio = listOf(Color(0xFFE5352B), Color(0xFFF08A00), Color(0xFF2F6FED), Color
 fun onColor(c: Color) = if (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.52f) Color(0xFF141414) else Color.White
 
 @Composable fun Look(content: @Composable () -> Unit) {
-    val th = Themes.firstOrNull { it.name == Store.db.theme } ?: Themes[0]; val p = palOf(th)
+    val th = theme(); val p = palOf(th)
     val s = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.ac, onPrimary = p.onAc, background = p.bg, surface = p.bg, onSurface = p.ink, onBackground = p.ink,
         surfaceContainerHigh = p.sheet, surfaceContainerHighest = p.soft, surfaceContainerLow = p.sheet, surfaceContainer = p.sheet, surfaceVariant = p.soft, onSurfaceVariant = p.mut, outline = p.mut, outlineVariant = p.line,
         primaryContainer = p.ac, onPrimaryContainer = p.onAc, secondaryContainer = p.soft, onSecondaryContainer = p.ink, tertiaryContainer = p.soft, onTertiaryContainer = p.ink, secondary = p.ink, onSecondary = p.bg)
     fun TextStyle.g() = copy(fontFamily = Geist)
     val t = Typography().run { copy(displayLarge.g(), displayMedium.g(), displaySmall.g(), headlineLarge.g(), headlineMedium.g(), headlineSmall.g(), titleLarge.g(), titleMedium.g(), titleSmall.g(), bodyLarge.g(), bodyMedium.g(), bodySmall.g(), labelLarge.g(), labelMedium.g(), labelSmall.g()) }
-    MaterialTheme(s, typography = t) { CompositionLocalProvider(LocalPal provides p, LocalTheme provides th, LocalContentColor provides p.ink, content = content) }
+    MaterialTheme(s, typography = t) { CompositionLocalProvider(LocalPal provides p, LocalTheme provides th, LocalContentColor provides p.ink) { Fit(content = content) } }
 }
 
 // ---- words ----
@@ -109,6 +137,7 @@ fun dayName(d: LocalDate, now: LocalDate = LocalDate.now()): String = when (Chro
 fun repText(r: String) = Parse.base(r).split(", ").joinToString(", ") { w -> w.split(" ").joinToString(" ") { if (it.endsWith("day") && it !in listOf("day", "weekday", "workday", "everyday")) it.replaceFirstChar(Char::uppercase) else it } }.replaceFirstChar(Char::uppercase)
 val Kinds = listOf(Triple("task", "Task", "circle-check"), Triple("event", "Event", "calendar-days"), Triple("appointment", "Appointment", "user"))
 fun lenText(m: Int) = if (m < 60) "$m min" else if (m % 60 == 0) plural(m / 60, "hour") else "${m / 60} h ${m % 60} min"
+fun prioText(p: Int) = when (p) { 1 -> "High"; 2 -> "Medium"; 3 -> "Low"; else -> "None" }
 fun remText(r: Int?) = when (r) { null -> "No reminder"; 0 -> "At the time"; 60 -> "1 hour before"; 1440 -> "1 day before"; else -> "$r minutes before" }
 
 /** What to do first: earlier day, then the clock, then importance. */
@@ -135,10 +164,15 @@ fun sorter(s: String): Comparator<Task> = when (s) {
         if (icon != null) Ico(icon, 17.dp, tint ?: if (on) pal.onAc else pal.ink); Txt(s, 14.sp, FontWeight.Medium, if (on) pal.onAc else pal.ink, max = 1) }
 }
 @Composable fun Head(s: String, n: Int? = null, m: Modifier = Modifier, c: Color = pal.ink, right: @Composable RowScope.() -> Unit = {}) =
-    Row(m.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (LocalCard.current) Row(m.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 5.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.background(pal.card, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 7.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Txt(s, 15.sp, FontWeight.SemiBold, c); if (n != null && n > 0) Txt("$n", 14.sp, c = pal.mut) }
+        Spacer(Modifier.weight(1f)); Row(Modifier.background(pal.card, RoundedCornerShape(10.dp)).heightIn(max = 36.dp), verticalAlignment = Alignment.CenterVertically, content = right) }
+    else Row(m.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Txt(s, 17.sp, FontWeight.SemiBold, c); if (n != null && n > 0) Txt("$n", 15.sp, c = pal.mut, m = Modifier.padding(start = 8.dp)); Spacer(Modifier.weight(1f)); right() }
+/** A white sheet of paper on the wallpaper. */
+@Composable fun Card(m: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) = Column(m.padding(horizontal = 12.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.card).padding(vertical = 6.dp)) { CompositionLocalProvider(LocalCard provides false) { body() } }
 @Composable fun Rule(m: Modifier = Modifier) = Box(m.fillMaxWidth().height(1.dp).background(pal.line))
-@Composable fun Empty(title: String, text: String, m: Modifier = Modifier) = Column(m.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp)) { Txt(title, 18.sp, FontWeight.SemiBold); Txt(text, 15.sp, c = pal.mut, m = Modifier.padding(top = 4.dp)) }
+@Composable fun Empty(title: String, text: String, m: Modifier = Modifier) = Column((if (LocalCard.current) m.padding(horizontal = 12.dp, vertical = 6.dp).background(pal.card, RoundedCornerShape(18.dp)) else m).fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp)) { Txt(title, 18.sp, FontWeight.SemiBold); Txt(text, 15.sp, c = pal.mut, m = Modifier.padding(top = 4.dp)) }
 
 @Composable fun Tick(done: Boolean, color: Color, label: String, size: Dp = 24.dp, on: () -> Unit) {
     val h = LocalHapticFeedback.current; val s by animateFloatAsState(if (done) 1f else 0f, label = "tick")

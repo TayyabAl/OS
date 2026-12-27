@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -36,16 +38,15 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Pages that begin with the theme's scene. */
-val Heroes = listOf("projects", "grocery", "claude")
+/** Pages that lie on the wallpaper. */
+val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk")
+val Tabs = listOf(Triple("home", "My Day", "sun"), Triple("calendar", "Calendar", "calendar-days"), Triple("projects", "Lists", "list-checks"), Triple("focus", "Focus", "timer"), Triple("more", "More", "ellipsis"))
 
 data class Place(val name: String, val id: String = "")
 
 /** Where the user is. The first place is a tab, the others lie on top of it. */
 class Nav {
-    val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("Month"); var draft by mutableStateOf<Draft?>(null)
-    /** Home has scrolled past its scene. */
-    var past by mutableStateOf(false)
+    val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("List"); var focusTab by mutableStateOf("Focus"); var draft by mutableStateOf<Draft?>(null)
     val here get() = stack.last(); val root get() = stack.first().name
     fun go(n: String, id: String = "") { if (here != Place(n, id)) stack += Place(n, id) }
     fun tab(n: String) { stack.clear(); stack += Place(n) }
@@ -60,16 +61,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); if (b == null) take(intent)
         setContent { Look { val first = !Store.db.welcomed && step == 0
-            val top = if (first) Color.Black else if (Store.db.welcomed && (nav.here.name == "home" && !nav.past || nav.here.name in Heroes)) Color.Black else pal.bg; val low = if (first) Color.Black else pal.bg
+            val wall = Store.db.welcomed && !Lock.shut && nav.here.name in Walls
+            val top = if (first || wall && pale(pal.onWall)) Color.Black else if (wall) Color.White else pal.bg; val low = if (first || wall && nav.here.name == "desk" && pale(pal.onWall)) Color.Black else pal.bg
             fun bar(c: Color) = if (pale(c)) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
             LaunchedEffect(top, low) { enableEdgeToEdge(bar(top), bar(low)) }
-            Surface(Modifier.fillMaxSize(), color = pal.bg) { if (Store.db.welcomed) Main(nav) else Welcome() } } }
+            Surface(Modifier.fillMaxSize(), color = pal.bg) { if (!Store.db.welcomed) Welcome() else if (Lock.shut) LockScreen() else Main(nav) } } }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); take(i) }
-    override fun onResume() { super.onResume(); resumes++; Store.sync() }
+    override fun onResume() { super.onResume(); Lock.back(); if (Lock.on) window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); resumes++; Focus.check(); Store.sync() }
+    override fun onStop() { super.onStop(); Lock.away() }
     private fun take(i: Intent?) {
         if (i == null || !Store.db.welcomed) return
         i.getStringExtra("task")?.let { if (Store.task(it) != null) { nav.tab("home"); nav.go("task", it) } }
+        i.getStringExtra("go")?.let { nav.tab(it) }
         if (i.action == "com.tayyab.priora.NEW") nav.add()
         if (i.action == Intent.ACTION_SEND) nav.add(text = i.getStringExtra(Intent.EXTRA_TEXT).orEmpty().replace('\n', ' ').take(300))
     }
@@ -77,25 +81,34 @@ class MainActivity : ComponentActivity() {
 
 @Composable fun Main(nav: Nav) {
     BackHandler(nav.stack.size > 1 || nav.root != "home") { nav.back() }
-    val sys = WindowInsets.systemBars.asPaddingValues(); val bar = nav.here.name != "task"
-    val pad = PaddingValues(top = sys.calculateTopPadding(), bottom = sys.calculateBottomPadding() + if (bar) 156.dp else 24.dp)
-    Box(Modifier.fillMaxSize()) {
-        AnimatedContent(nav.here, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }, label = "place") { p -> Box(Modifier.fillMaxSize().background(pal.bg)) { when (p.name) {
+    val sys = WindowInsets.systemBars.asPaddingValues(); val here = nav.here.name; val bar = here !in listOf("task", "desk"); val wall = here in Walls
+    val add = here in listOf("home", "list", "label", "project"); val low = sys.calculateBottomPadding()
+    var barH by remember { mutableStateOf(0.dp) }; val den = LocalDensity.current
+    val pad = PaddingValues(top = sys.calculateTopPadding(), bottom = if (bar) barH + 16.dp else low + 24.dp)
+    Box(Modifier.fillMaxSize().background(pal.bg)) {
+        // One wallpaper stays still behind every page, down to the tabs, while the pages change on it.
+        if (wall) Box(Modifier.fillMaxSize().padding(bottom = if (here == "desk") 0.dp else tabH() + low).wall(LocalTheme.current))
+        AnimatedContent(nav.here, transitionSpec = { fadeIn(tween(170, 70)) togetherWith fadeOut(tween(70)) }, label = "place") { p -> val w = p.name in Walls; CompositionLocalProvider(LocalCard provides w) { Box(Modifier.fillMaxSize().background(if (w) Color.Transparent else pal.bg)) { when (p.name) {
             "home" -> Home(nav, pad); "calendar" -> Calendar(nav, pad); "projects" -> Projects(nav, pad); "grocery" -> Groceries(nav, pad); "claude" -> ClaudeView(nav, pad); "me" -> Me(nav, pad); "themes" -> ThemesView(nav, pad); "filter" -> Search(nav, pad, Store.db.filters.firstOrNull { it.name == p.id }); "search" -> Search(nav, pad)
-            "list" -> SmartList(p.id, nav, pad); "label" -> LabelList(p.id, nav, pad); "project" -> ProjectView(p.id, nav, pad); "task" -> TaskView(p.id, nav, pad) } } }
-        // Lists scroll behind the clock without showing through it. Home paints its own strip.
-        if (nav.here.name != "home" && nav.here.name !in Heroes) Box(Modifier.fillMaxWidth().height(sys.calculateTopPadding()).background(pal.bg))
-        Column(Modifier.align(Alignment.BottomCenter)) {
+            "focus" -> FocusView(nav, pad); "more" -> More(nav, pad); "desk" -> Desk(nav); "counter" -> CounterPage(p.id, nav, pad); "security" -> Security(nav, pad); "backup" -> Backup(nav, pad)
+            "list" -> SmartList(p.id, nav, pad); "label" -> LabelList(p.id, nav, pad); "project" -> ProjectView(p.id, nav, pad); "task" -> TaskView(p.id, nav, pad) } } } }
+        // Lists scroll behind the clock without showing through it.
+        if (!wall) Box(Modifier.fillMaxWidth().height(sys.calculateTopPadding()).background(pal.bg))
+        Column(Modifier.align(Alignment.BottomCenter).imePadding()) {
             Note()
-            if (bar) {
-                if (nav.root != "claude" && nav.here.name !in listOf("me", "themes", "grocery")) Box(Modifier.align(Alignment.End).padding(end = 18.dp, bottom = 14.dp).size(60.dp).clip(RoundedCornerShape(19.dp)).background(pal.ac).clickable(role = Role.Button) { nav.plus() }, Alignment.Center) { Ico("plus", 28.dp, pal.onAc, label = "Add task") }
-                Column(Modifier.background(pal.bg)) { Rule(); Row(Modifier.fillMaxWidth().padding(bottom = sys.calculateBottomPadding())) { for ((id, n, i) in listOf(Triple("home", "Home", "house"), Triple("calendar", "Calendar", "calendar-days"), Triple("projects", "Projects", "folder"), Triple("grocery", "Grocery", "basket"), Triple("claude", "Claude", "sparkles"))) { val on = nav.root == id
-                    Column(Modifier.weight(1f).clickable(role = Role.Tab) { nav.tab(id) }.semantics { selected = on }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) { Ico(i, 24.dp, if (on) pal.ac else pal.mut); Txt(n, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) pal.ac else pal.mut, Modifier.padding(top = 3.dp)) } } } }
+            if (bar) Column(Modifier.onSizeChanged { barH = with(den) { it.height.toDp() } }) {
+                if (add) Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.ac).clickable(role = Role.Button) { nav.plus() }.heightIn(min = 54.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ico("plus", 24.dp, pal.onAc); Txt("Add a task", 16.sp, FontWeight.SemiBold, pal.onAc) }
+                else if (here == "calendar") Box(Modifier.align(Alignment.End).padding(end = 18.dp, bottom = 14.dp).size(60.dp).clip(RoundedCornerShape(19.dp)).background(pal.ac).clickable(role = Role.Button) { nav.plus() }, Alignment.Center) { Ico("plus", 28.dp, pal.onAc, label = "Add a task") }
+                NextStrip(nav)
+                Fit(1f) { Row(Modifier.fillMaxWidth().background(pal.bg).padding(bottom = low).height(tabH())) { for ((id, n, i) in Tabs) { val on = nav.root == id
+                    Column(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { nav.tab(id) }.semantics { selected = on }, Arrangement.Center, Alignment.CenterHorizontally) { Box(Modifier.width(54.dp).height(30.dp).background(if (on) pal.ac.copy(alpha = .14f) else Color.Transparent, RoundedCornerShape(15.dp)), Alignment.Center) { Ico(i, 23.dp, if (on) pal.ac else pal.mut) }; Txt(n, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) pal.ac else pal.mut, Modifier.padding(top = 2.dp), 1) } } } }
             }
         }
         nav.draft?.let { key(it) { QuickAdd(it, { x -> nav.draft = x }) { nav.draft = null } } }
     }
 }
+
+private fun tabH() = 64.dp
 
 /** A short message at the bottom, with Undo when there is something to undo. */
 @Composable private fun Note() {

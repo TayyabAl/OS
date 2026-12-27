@@ -67,12 +67,12 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(if (mode == "Day") fmt(day, "EEEE, d MMM") else fmt(day, if (day.year == now.year) "MMMM" else "MMMM yyyy"), 26.sp, FontWeight.SemiBold, m = Modifier.weight(1f), max = 1)
             if (day != now) Lnk("Today") { nav.day = now }
-            val step = { n: Long -> nav.day = when (mode) { "Month" -> day.plusMonths(n); "Week" -> day.plusWeeks(n); else -> day.plusDays(n) } }
+            val step = { n: Long -> nav.day = when (mode) { "Month", "List" -> day.plusMonths(n); "Week" -> day.plusWeeks(n); else -> day.plusDays(n) } }
             IcoBtn("chevron-left", "Previous ${mode.lowercase()}") { step(-1) }; IcoBtn("chevron-right", "Next ${mode.lowercase()}") { step(1) }
         }
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().background(pal.soft, RoundedCornerShape(12.dp)).padding(3.dp)) {
-            for (m in listOf("Month", "Week", "Day")) Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(if (m == mode) pal.ac else Color.Transparent).clickable { nav.calMode = m }, Alignment.Center) { Txt(m, 14.sp, FontWeight.Medium, if (m == mode) pal.onAc else pal.ink) } }
-        if (mode == "Month") {
+            for (m in listOf("List", "Month", "Week", "Day")) Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(if (m == mode) pal.ac else Color.Transparent).clickable { nav.calMode = m }, Alignment.Center) { Txt(m, 14.sp, FontWeight.Medium, if (m == mode) pal.onAc else pal.ink) } }
+        if (mode == "List") Days(nav, pad) else if (mode == "Month") {
             val base = remember { YearMonth.of(2020, 1) }; val at = ChronoUnit.MONTHS.between(base, YearMonth.from(day)).toInt()
             val pager = rememberPagerState(at) { 600 }
             LaunchedEffect(at) { if (pager.currentPage != at) pager.animateScrollToPage(at) }
@@ -85,6 +85,18 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
         } else Grid(if (mode == "Day") listOf(day) else monday(day).let { m -> (0L..6L).map { m.plusDays(it) } }, nav, pad)
     }
 }
+
+/** Every day with a large number and what it holds. Days without anything stay faint. */
+@Composable private fun Days(nav: Nav, pad: PaddingValues) { val now = LocalDate.now(); val from = remember(nav.day) { minOf(nav.day, now).minusDays(14) }; val n = 150; val db = Store.db
+    val per = remember(db.tasks, from) { val o = HashMap<LocalDate, MutableList<Task>>(); db.todo.filter { it.due != null && !it.hist && it.parent == null }.forEach { t -> Parse.dates(t, from, from.plusDays(n - 1L)).forEach { o.getOrPut(it) { ArrayList() } += t } }; o.values.forEach { l -> l.sortWith(compareBy({ it.time ?: "" }, { it.p })) }; o }
+    val ev = rememberEvents(from, from.plusDays(n - 1L)); val st = androidx.compose.foundation.lazy.rememberLazyListState(ChronoUnit.DAYS.between(from, nav.day).toInt())
+    LaunchedEffect(nav.day) { st.scrollToItem(ChronoUnit.DAYS.between(from, nav.day).toInt()) }
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), st, PaddingValues(bottom = pad.calculateBottomPadding())) { items(n, { from.plusDays(it.toLong()).toEpochDay() }) { i -> val d = from.plusDays(i.toLong()); val l = per[d].orEmpty(); val e = ev.filter { it.on(d) }; val any = l.isNotEmpty() || e.isNotEmpty(); val c = if (d == now) pal.ac else if (any) pal.ink else pal.mut.copy(alpha = .45f)
+        Column(Modifier.fillMaxWidth().clickable { nav.add(due = d) }.padding(start = 24.dp, end = 24.dp, top = if (any) 22.dp else 12.dp, bottom = if (any) 14.dp else 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Digits("${d.dayOfMonth}", 46.sp, c, w = FontWeight.SemiBold); Spacer(Modifier.weight(1f)); Column(horizontalAlignment = Alignment.End) { Txt(if (d == now) "Today" else fmt(d, "EEEE"), 16.sp, FontWeight.SemiBold, if (any || d == now) pal.ink else c); Txt(fmt(d, "MMMM"), 15.sp, c = if (any || d == now) pal.mut else c) } }
+            @Composable fun line(tag: String, s: String, tc: Color, done: Boolean, click: (() -> Unit)?) = Row(Modifier.fillMaxWidth().then(if (click != null) Modifier.clickable(onClick = click) else Modifier).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Txt(tag, 14.sp, FontWeight.SemiBold, tc, Modifier.width(88.dp), 1); Txt(s, 16.sp, c = if (done) pal.mut else pal.ink, m = Modifier.weight(1f), max = 2, strike = done) }
+            e.forEach { line(if (it.allDay) "All day" else clockText(it.start.toLocalTime()), it.t, pal.mut, false, null) }
+            l.forEach { t -> val dn = t.done; line(if (dn) "Done" else t.clock?.let(::clockText) ?: if (t.meets) "Event" else "To do", t.t, if (dn) pal.mut else if (t.late(now)) Prio[0] else pal.ac, dn) { nav.go("task", t.id) } } } } } }
 
 @Composable private fun PhoneCalOffer(on: () -> Unit) = Row(Modifier.fillMaxWidth().padding(20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Txt("Show the phone's calendar here", 15.sp, FontWeight.Medium); Txt("Google and other calendars, next to your tasks", 13.sp, c = pal.mut) }; Btn2("Turn on", on = on) }

@@ -42,7 +42,7 @@ class CoreTest {
         assertEquals("[2027-01-31, 2027-02-28, 2027-03-31, 2027-04-30]", m.toString())
     }
     @Test fun savedAndReadBack() {
-        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, theme = "Ocean", mode = "Dark", filters = listOf(Filter("F", "q", 1, "Done", "p")), queue = listOf("{}"), cartAt = 9, aisles = mapOf("a" to "Snacks"))
+        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, theme = "Ocean", mode = "Dark", filters = listOf(Filter("F", "q", 1, "Done", "p")), queue = listOf("{}"), cartAt = 9, aisles = mapOf("a" to "Snacks"), counters = listOf(Counter("c", "Reps", 5, 33, 2, 1, "red", mapOf("2026-12-27" to 71))), focus = FocusState("Break", 5, 6, 2, "t", 50, 10, 20, 3), focused = mapOf("2026-12-27" to 50), insist = true, photo = "p.jpg", photoPale = true, photoAc = 7)
         assertEquals(d, dbOf(JSONObject(d.json().toString())))
     }
     @Test fun events() {
@@ -66,6 +66,14 @@ class CoreTest {
         for ((n, a) in listOf("aloo" to "Fruit and vegetables", "Doodh" to "Dairy and eggs", "Boneless chicken" to "Meat and fish", "ice cream" to "Frozen", "basmati rice" to "Rice, flour and pulses", "Peanut butter" to "Spices, oil and sauces", "Butter" to "Dairy and eggs", "chai patti" to "Drinks", "surf" to "House and cleaning", "Toothpaste" to "Personal care", "Screws" to "Other", "steam iron" to "Other")) assertEquals(n, a, Shop.aisle(n))
         assertEquals("Snacks", Shop.aisle("Screws", mapOf("screws" to "Snacks")))
         val g = Task("a", "Milk", "2 l", kind = "grocery"); assertFalse(g.meets); assertTrue(Sync.addTask(g).contains("[\"grocery\"]")); assertTrue(Db(listOf(g)).todo.isEmpty())
+    }
+    @Test fun countersAndFocus() {
+        var c = Counter("c", "Reps", target = 3); fun up(d: Int) { c = Count.step(c, d, "d") }
+        repeat(3) { up(1) }; assertEquals(3, c.n); assertEquals(0, c.rounds); up(1); assertEquals(1, c.n); assertEquals(1, c.rounds); assertEquals(4, c.days["d"])
+        up(-1); up(-1); assertEquals(2, c.n); assertEquals(0, c.rounds); repeat(9) { up(-1) }; assertEquals(0, c.n); assertEquals(0, c.days["d"])
+        assertEquals(-5, Count.step(Counter("n", "N", step = 5), -5, "d").n)
+        var f = FocusState("Focus", rounds = 2); f = Focus.after(f); assertEquals("Break", f.phase); f = Focus.after(f); assertEquals("Focus" to 2, f.phase to f.round); f = Focus.after(f); assertEquals("Long break", f.phase); f = Focus.after(f); assertEquals(1, f.round)
+        assertEquals("1:02:03", span(3723000)); assertEquals("0:59", span(59000)); val u = Upcoming(Task("a", "x"), 3_600_000L * 2); assertTrue(u.part(0) < .16f); assertTrue(u.part(3_600_000L * 2 - 1000) > .99f)
     }
     @Test fun todoist() {
         val local = Db(listOf(Task("t1", "Old", proj = "p1", day = "2026-12-27", dur = 60)), listOf(Project("p1", "New one")))

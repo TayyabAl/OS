@@ -22,7 +22,7 @@ back() { adb shell input keyevent BACK; sleep 1; }
 trap 'adb logcat -d > shots/logcat.txt || true; grep -E "FATAL EXCEPTION|E AndroidRuntime|Priora" shots/logcat.txt | tail -40 || true' EXIT
 
 adb shell settings put global hide_error_dialogs 1
-adb install -r Priora.apk
+adb install -r Taynum.apk
 adb logcat -c
 adb shell am start -W -n $P/.MainActivity
 see "Get started"; sleep 1; shot 01-welcome
