@@ -23,32 +23,52 @@ PY
   done
   echo "Not found on screen: $1"; shot "missing"; exit 1
 }
+see() { # wait until $1 is on screen
+  for _ in $(seq 1 12); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml shots/ui.xml >/dev/null 2>&1 || true
+    if grep -qi "$1" shots/ui.xml; then echo "Seen: $1"; return 0; fi
+    sleep 2
+  done
+  echo "Not on screen: $1"; shot "missing"; exit 1
+}
+page() { adb shell am start -W -n $P/.MainActivity --es go "$1" >/dev/null; sleep 3; }
+trap 'adb logcat -d > shots/logcat.txt || true; grep -E "FATAL EXCEPTION|AndroidRuntime|LifeOS|chromium.*(Uncaught|ERROR:CONSOLE)" shots/logcat.txt | tail -20 || true' EXIT
+
 adb install -r Life-OS.apk
 adb logcat -c
 adb shell am start -W -n $P/.MainActivity
-sleep 8; shot 1-start
-tap "Look around with sample data"; sleep 3; shot 2-home
-adb shell am start -W -n $P/.MainActivity --es go go:money; sleep 3; shot 3-money
-adb shell am start -W -n $P/.MainActivity --es go go:cal; sleep 3; shot 4-calendar
-adb shell am start -W -n $P/.MainActivity --es go go:prayer; sleep 3; shot 5-prayer
-adb shell am start -W -n $P/.MainActivity --es go go:settings; sleep 3; shot 6-settings
-adb shell input keyevent BACK; sleep 1
-# reminders are really handed to Android
+sleep 6; see "Look around"; shot 1-start
+tap "Look around with sample data"; see "Left this month"; shot 2-home
+page go:money; see "Where it went"; shot 3-money
+page go:cal; see "Calendar"; shot 4-calendar
+page go:prayer; see "Fajr"; shot 5-prayer
+
+# a bank message becomes an expense by itself
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
-adb shell dumpsys alarm | grep -c "$P" | tee shots/alarms.txt
-[ "$(cat shots/alarms.txt)" -gt 3 ]
-# bank messages are read from the phone
 adb shell pm grant $P android.permission.READ_SMS
 adb emu sms send 8558 "Rs 1,850.00 debited from your account at IMTIAZ STORE on 26-Dec"
-sleep 2
-adb shell am start -W -n $P/.MainActivity --es go go:settings; sleep 3
-shot 7-settings
-adb shell input keyevent BACK; sleep 1
+sleep 4
+page go:settings; see "Bank SMS"; shot 6-settings
+tap "Turn on"; page go:money; see "IMTIAZ"; shot 7-sms-added
+
 # the data survives a full stop
 adb shell am force-stop $P; sleep 1
-adb shell am start -W -n $P/.MainActivity; sleep 6; shot 8-reopened
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml shots/ui.xml >/dev/null
-grep -qi "sample data" shots/ui.xml
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5
+see "Left this month"; page go:money; see "IMTIAZ"; shot 8-reopened
+
+# an alarm really rings: move the clock to just before 7:30 tomorrow
+adb shell dumpsys alarm | grep -c "$P"
+adb shell input keyevent HOME
+adb root >/dev/null; sleep 3; adb wait-for-device
+adb shell settings put global auto_time 0
+adb shell date "$(date -u -d tomorrow +%m%d)0729$(date -u -d tomorrow +%Y).40" || true
+adb shell date
+sleep 45
+adb shell dumpsys notification --noredact | grep -A25 "pkg=$P" | grep -E "android.title|android.text" | head -4 | tee shots/ring.txt
+adb shell cmd statusbar expand-notifications; sleep 2; shot 9-alarm
+grep -q "android.title" shots/ring.txt
+
 adb logcat -d > shots/logcat.txt
 if grep -E "FATAL EXCEPTION|E LifeOS|Uncaught" shots/logcat.txt; then echo "Errors found"; exit 1; fi
 echo "Phone test passed"

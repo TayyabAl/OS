@@ -2,6 +2,7 @@ name: Android
 
 on:
   push:
+    branches-ignore: [apk]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +28,8 @@ jobs:
   phone:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -46,3 +49,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: phone-test, path: shots }
+      - name: Keep the newest APK and test pictures on the apk branch
+        if: always()
+        run: |
+          mkdir out && cp Life-OS.apk out/ && cp -r shots out/shots && rm -f out/shots/logcat.txt out/shots/ui.xml
+          cd out && git init -q -b apk && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk

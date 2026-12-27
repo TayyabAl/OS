@@ -11,8 +11,8 @@ Needs Android 9 or later.
 
 ## Install
 
-1. Open **Actions**, choose the latest green **Android** run, and download **Life-OS**.
-2. Unzip it on the phone and open `Life-OS.apk`. Allow installing from this source if asked.
+1. Open the **apk** branch on the phone and download `Life-OS.apk`.
+2. Open it, and allow installing from this source if asked.
 3. In the app open **More > Settings** and turn on alarms, bank SMS, phone calendar and fingerprint lock.
 
 A newer APK installs over the old one and keeps the data.
