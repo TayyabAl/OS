@@ -62,5 +62,5 @@ fun LazyListScope.tasks(key: String, l: List<Task>, nav: Nav, showDate: Boolean 
     items(l, { key + it.id }) { Row_(it, nav, showDate, showProject, Modifier.animateItem()) }
 
 /** Yellow bar while the example tasks are there. */
-@Composable fun SampleBar() { if (Store.db.tasks.any { it.sample }) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).background(pal.soft, RoundedCornerShape(12.dp)).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun SampleBar() { if (Store.db.tasks.any { it.sample }) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp).background(pal.soft, RoundedCornerShape(12.dp)).padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     Txt("Sample tasks", 14.sp, c = pal.mut, m = Modifier.weight(1f)); Lnk("Clear them") { Store.clearSamples() } } }

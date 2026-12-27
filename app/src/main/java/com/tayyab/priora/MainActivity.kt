@@ -78,6 +78,8 @@ class MainActivity : ComponentActivity() {
         AnimatedContent(nav.here, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }, label = "place") { p -> Box(Modifier.fillMaxSize().background(pal.bg)) { when (p.name) {
             "home" -> Home(nav, pad); "calendar" -> Calendar(nav, pad); "projects" -> Projects(nav, pad); "claude" -> ClaudeView(nav, pad); "me" -> Me(nav, pad); "themes" -> ThemesView(nav, pad); "filter" -> Search(nav, pad, Store.db.filters.firstOrNull { it.name == p.id }); "search" -> Search(nav, pad)
             "list" -> SmartList(p.id, nav, pad); "label" -> LabelList(p.id, nav, pad); "project" -> ProjectView(p.id, nav, pad); "task" -> TaskView(p.id, nav, pad) } } }
+        // Lists scroll behind the clock without showing through it. Home paints its own strip.
+        if (nav.here.name != "home") Box(Modifier.fillMaxWidth().height(sys.calculateTopPadding()).background(pal.bg))
         Column(Modifier.align(Alignment.BottomCenter)) {
             Note()
             if (bar) {
