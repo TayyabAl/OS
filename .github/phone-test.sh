@@ -35,6 +35,8 @@ see() { # wait until $1 is on screen
 page() { adb shell am start -W -n $P/.MainActivity --es go "$1" >/dev/null; sleep 3; }
 trap 'adb logcat -d > shots/logcat.txt || true; grep -E "FATAL EXCEPTION|AndroidRuntime|LifeOS|chromium.*(Uncaught|ERROR:CONSOLE)" shots/logcat.txt | tail -20 || true' EXIT
 
+# the emulator's own launcher sometimes hangs; its popup must not cover the app
+adb shell settings put global hide_error_dialogs 1
 adb install -r Life-OS.apk
 adb logcat -c
 adb shell am start -W -n $P/.MainActivity
@@ -79,5 +81,5 @@ grep "Uncaught remote exception" shots/logcat.txt | grep -o "UID [0-9]*" | sort 
 U=$(adb shell pm list packages -U $P | tr -d '\r' | sed 's/.*uid://')
 for u in $(grep "Uncaught remote exception" shots/logcat.txt | grep -o "UID [0-9]*" | cut -d' ' -f2 | sort -u); do echo "Uid $u is $(adb shell pm list packages --uid $u | tr '\r\n' '  ')"; done
 # errors of this app only: a crash, its own log, a page error, or a system call it made that failed
-if grep -E "FATAL EXCEPTION|E LifeOS|chromium.*Uncaught|Uncaught remote exception.*UID $U\." shots/logcat.txt; then echo "Errors found"; exit 1; fi
+if grep -E "FATAL EXCEPTION|ANR in $P|E LifeOS|chromium.*Uncaught|Uncaught remote exception.*UID $U\." shots/logcat.txt; then echo "Errors found"; exit 1; fi
 echo "Phone test passed"
