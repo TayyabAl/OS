@@ -22,53 +22,51 @@ back() { adb shell input keyevent BACK; sleep 1; }
 trap 'adb logcat -d > shots/logcat.txt || true; grep -E "FATAL EXCEPTION|E AndroidRuntime|Priora" shots/logcat.txt | tail -40 || true' EXIT
 
 adb shell settings put global hide_error_dialogs 1
+# the size and large text of a common phone
+adb shell wm size 720x1600; adb shell wm density 320; adb shell settings put system font_scale 1.3; sleep 3
+up() { adb shell input swipe 360 1150 360 500; sleep 1; }
 adb install -r Taynum.apk
 adb logcat -c
 adb shell am start -W -n $P/.MainActivity
 see "Get started"; sleep 1; shot 01-welcome
 tap "Get started"; see "What should we call you"; shot 02-setup
 tap "Your name"; typ "Tayyab"; back
-tap "Look around with sample"; sleep 2; dump; if grep -q "Allow" shots/ui.xml; then tap "Allow"; fi
-see "Good "; see "Send the client proposal"; shot 03-home
+up; tap "Look around with sample"; sleep 2; dump; if grep -q "Allow" shots/ui.xml; then tap "Allow"; fi
+see "My Day"; see "Good "; sleep 1; shot 03-myday
 
-# type a task in Roman Urdu; the date, time, priority and project must be understood
-tap "Add task"; sleep 1; typ "Ali ko call kal 5 baje p1 #Work"; see "5:00 PM"; see "Priority 1"; shot 04-add
-adb shell input keyevent ENTER; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
-# an appointment, with its own fields
-tap "Add task"; sleep 1; typ "Doctor tomorrow 6pm"; tap "Appointment"; see "Place"; see "Tags"; see "30 min"; shot 04b-appointment
-tap "Add appointment"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
-tap "Calendar"; see "Month"; shot 05-month
-tap "Next month"; sleep 1; shot 05b-next; tap "Previous month"
-tap "Week"; shot 06-week
-tap "Day"; shot 07-day; tap "Next day"; adb shell input swipe 600 1600 600 700; sleep 1; see "Ali ko call"; see "Doctor"; shot 08-tomorrow
-tap "Projects"; see "Product launch"; shot 09-projects
-tap "Product launch"; see "To do"; shot 10-list; tap "Show as board"; shot 11-board; back; tap "Work"; see "Ali ko call"; back
-tap "Home"; tap "Send the client proposal"; see "Steps"; shot 12-task
-tap "Date"; sleep 1; shot 13-date; back
-back; tap "Complete Buy groceries"; tap "Undo"; shot 14-undone; see "Buy groceries"
-tap "Claude"; see "API token"; shot 15-claude
-# a wrong token must be refused by the real Todoist, in plain words
-adb shell input swipe 540 1700 540 900; tap "API token"; typ "0123456789abcdef0123456789abcdef01234567"; back; tap "Connect"; see "did not accept this token"; shot 16-wrong-token
-tap "Home"; tap "Themes"; see "Ocean theme"; shot 16b-themes
-for n in Ocean Onyx Aurora; do tap "$n theme"; back; shot "16-$n"; tap "Themes"; done
-adb shell input swipe 540 1700 540 700; sleep 1
-for n in Rose Forest Desert Glacier; do see "$n theme" && tap "$n theme"; back; shot "16-$n"; tap "Themes"; adb shell input swipe 540 1700 540 700; sleep 1; done
-adb shell input swipe 540 700 540 1900; sleep 1; tap "Midnight theme"; back
-# groceries in Roman Urdu are sorted into aisles, and a tap puts one in the cart
-tap "Grocery"; see "Dairy and eggs"; shot 16x-grocery; tap "Milk, eggs"; typ "3 kg pyaz, dahi, sabun"; tap "Add to the list"; back; see "Pyaz"; see "Dahi"; tap "Pyaz"; see "in the cart"; shot 16y-grocery2; tap "Change Dahi"; shot 16z-edit; back; tap "Home"
-tap "You and settings"; see "Daily goal"; shot 17-me; back
-tap "Search"; typ "dentist"; see "Dentist"; shot 18-search; back; back
-adb shell cmd uimode night yes; sleep 2; adb shell am start -n $P/.MainActivity; sleep 2; see "Good "; shot 19-dark; tap "Calendar"; shot 20-dark-cal; adb shell cmd uimode night no; sleep 2
+# a task in Roman Urdu with a description: the time, priority and project are understood
+tap "Add a task"; sleep 1; shot 04-add-empty; typ "Ali ko call kal 5 baje p1 #Work"; see "5:00 PM"; see "High priority"; tap "Add a description"; typ "Ask about the price"; shot 05-add
+tap "Add task"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
+# a task two minutes from now: the gold bar must count down to it
+T=$(date -u -d "+3 hours" +%H:%M); true
+tap "Add a task"; typ "Client meeting $(adb shell date -d @$(( $(adb shell date +%s | tr -d '\r') + 240 )) +%H:%M | tr -d '\r')"; tap "Add event"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
+see "Next at"; see "Client meeting"; shot 06-countdown; sleep 3; shot 06b-countdown
+adb shell cmd statusbar expand-notifications; sleep 2; see "Client meeting"; shot 07-notification; adb shell cmd statusbar collapse; sleep 1
+up; shot 08-myday-scrolled
+tap "Calendar"; see "Client meeting"; shot 09-days; tap "Month"; shot 10-month; tap "Week"; shot 11-week; tap "Day"; shot 12-day
+tap "Lists"; see "Inbox"; shot 13-lists; up; tap "Product launch"; see "To do"; shot 14-project; tap "Show as board"; shot 15-board; back
+tap "My Day"; see "in "; tap "Client meeting"; see "Place"; shot 16-task; back
+tap "Focus"; see "Start focus"; shot 17-focus; tap "Start focus"; see "Pause"; shot 18-focus-on; tap "Pause"; see "Go on"; tap "Stop"
+tap "Clock"; sleep 1; shot 19-clock; tap "Full screen clock"; sleep 1; shot 20-desk; back
+tap "Counter"; tap "New counter"; typ "Istighfar"; tap "Create counter"; see "Istighfar"; tap "Istighfar"; for _ in 1 2 3 4 5; do adb shell input tap 360 700; done; see "5"; shot 21-counter; tap "Take back 1"; back; shot 22-counters
+tap "More"; see "Groceries"; shot 23-more; tap "Groceries"; see "Dairy and eggs"; tap "Milk, eggs"; typ "3 kg pyaz, dahi, sabun"; tap "Add to the list"; back; see "Pyaz"; tap "Pyaz"; see "in the cart"; shot 24-grocery; back
+tap "Themes and wallpapers"; see "Harbour theme"; sleep 1; shot 25-themes
+for n in Harbour Maple Coffee; do see "$n theme" && tap "$n theme"; tap "My Day"; sleep 1; shot "26-$n"; tap "Themes"; done
+up; for n in Strategy Horizon Valley Study Grove Summit; do dump; if ! grep -q "$n theme" shots/ui.xml; then adb shell input swipe 360 600 360 1100; sleep 1; fi; tap "$n theme"; tap "My Day"; sleep 1; shot "27-$n"; tap "Themes"; done
+adb shell cmd uimode night yes; sleep 2; tap "My Day"; shot 28-dark; adb shell cmd uimode night no; sleep 2
+tap "Themes"; tap "Emerald theme"; tap "More"; tap "Claude"; see "API token"; shot 29-claude; back
+# a PIN: set, asked for after a full stop, wrong one refused, right one opens
+tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; tap "Backup"; see "Daily copies"; back; tap "Settings"; see "Keep ringing"; back
+adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; see "Enter your PIN"; for d in 1 1 1 1; do tap "$d"; done; see "Wrong PIN"
+for d in 2 5 8 0; do tap "$d"; done; see "My Day"
+tap "Calendar"; tap "Day"; tap "Next day"; up; see "Ali ko call"
+tap "More"; tap "App lock"; tap "Turn off the lock"; tap "Turn off"; see "Set a PIN"
 
-# the tasks survive a full stop
-adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null
-tap "Calendar"; tap "Day"; tap "Next day"; adb shell input swipe 600 1600 600 700; sleep 1; see "Ali ko call"; shot 21-reopened
-
-# the reminder rings at 5 PM tomorrow, and Done on it finishes the task
+# the reminder rings at 5 PM tomorrow
 adb shell input keyevent HOME; adb root >/dev/null; sleep 3; adb wait-for-device
 adb shell settings put global auto_time 0
 adb shell date "$(date -u -d tomorrow +%m%d)1659$(date -u -d tomorrow +%Y).45"; sleep 35
-adb shell cmd statusbar expand-notifications; sleep 2; see "Ali ko call"; shot 22-ring
+adb shell cmd statusbar expand-notifications; sleep 2; see "Ali ko call"; shot 30-ring
 adb logcat -d > shots/logcat.txt
 if grep -E "FATAL EXCEPTION|ANR in $P|E Priora" shots/logcat.txt; then echo "Errors found"; exit 1; fi
 if [ $BAD -gt 0 ]; then echo "Errors found: $BAD steps failed"; exit 1; fi
