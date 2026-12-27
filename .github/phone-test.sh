@@ -32,10 +32,13 @@ see "Good "; see "Send the client proposal"; shot 03-home
 # type a task in Roman Urdu; the date, time, priority and project must be understood
 tap "Add task"; sleep 1; typ "Ali ko call kal 5 baje p1 #Work"; see "5:00 PM"; see "Priority 1"; shot 04-add
 adb shell input keyevent ENTER; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
+# an appointment, with its own fields
+tap "Add task"; sleep 1; typ "Doctor tomorrow 6pm"; tap "Appointment"; see "Place"; see "Tags"; see "30 min"; shot 04b-appointment
+tap "Add appointment"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
 tap "Calendar"; see "Month"; shot 05-month
 tap "Next month"; sleep 1; shot 05b-next; tap "Previous month"
 tap "Week"; shot 06-week
-tap "Day"; shot 07-day; tap "Next day"; see "Ali ko call"; shot 08-tomorrow
+tap "Day"; shot 07-day; tap "Next day"; see "Ali ko call"; see "Doctor"; shot 08-tomorrow
 tap "Projects"; see "Product launch"; shot 09-projects
 tap "Product launch"; see "To do"; shot 10-list; tap "Show as board"; shot 11-board; back
 tap "Home"; tap "Send the client proposal"; see "Steps"; shot 12-task

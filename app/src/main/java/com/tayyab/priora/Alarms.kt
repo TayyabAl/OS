@@ -35,7 +35,8 @@ object Alarms {
         val c = Store.app; val db = Store.db; val am = c.getSystemService(AlarmManager::class.java)
         val now = LocalDateTime.now(); val list = ArrayList<Pair<LocalDateTime, Intent>>()
         if (db.reminders) db.tasks.filter { !it.done && it.rem != null && it.time != null && it.due != null }.forEach { t ->
-            val at = t.date!!.atTime(t.clock ?: return@forEach).minusMinutes(t.rem!!.toLong())
+            val clock = t.clock ?: return@forEach; var at = t.on()!!.atTime(clock).minusMinutes(t.rem!!.toLong())
+            if (at <= now && t.meets && t.rep != null) Parse.next(t.rep, t.on()!!, t.on()!!)?.let { at = it.atTime(clock).minusMinutes(t.rem.toLong()) }
             if (at > now) list += at to Intent(c, AlarmReceiver::class.java).putExtra("id", t.id)
         }
         if (db.morning && db.welcomed) for (i in 0L..6L) LocalDate.now().plusDays(i).atTime(LocalTime.of(8, 0)).let {
@@ -56,7 +57,7 @@ object Alarms {
         val n = NotificationCompat.Builder(c, "tasks").setSmallIcon(R.drawable.icon_mono).setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
-        if (task != null) for ((what, label) in listOf("done" to "Done", "hour" to "In 1 hour", "tomorrow" to "Tomorrow"))
+        if (task != null) for ((what, label) in if (Store.task(task)?.meets == true) emptyList() else listOf("done" to "Done", "hour" to "In 1 hour", "tomorrow" to "Tomorrow"))
             n.addAction(0, label, PendingIntent.getBroadcast(c, id, Intent(c, AlarmReceiver::class.java).setAction(what).putExtra("id", task).putExtra("n", id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         c.getSystemService(NotificationManager::class.java).notify(id, n.build())
     }
@@ -67,9 +68,9 @@ class AlarmReceiver : BroadcastReceiver() {
         val db = Store.db; val today = LocalDate.now()
         if (i.getBooleanExtra("morning", false)) {
             val open = db.tasks.filter { !it.done && it.parent == null && it.due != null }
-            val now = open.filter { it.date == today }.sortedWith(smart); val late = open.count { it.date!! < today }
-            val say = listOfNotNull(now.size.takeIf { it > 0 }?.let { plural(it, "task") }, late.takeIf { it > 0 }?.let { "$it overdue" })
-            if (say.isNotEmpty()) Alarms.show(c, 1, "Your day", say.joinToString(", ") + (now.firstOrNull()?.let { ". First: ${it.t}" } ?: ""), null)
+            val all = open.filter { it.on() == today }.sortedWith(smart); val now = all.filter { !it.meets }; val meet = all.filter { it.meets }; val late = open.count { it.late() }
+            val say = listOfNotNull(meet.size.takeIf { it > 0 }?.let { plural(it, "event") }, now.size.takeIf { it > 0 }?.let { plural(it, "task") }, late.takeIf { it > 0 }?.let { "$it overdue" })
+            if (say.isNotEmpty()) Alarms.show(c, 1, "Your day", say.joinToString(", ") + (all.firstOrNull()?.let { ". First: ${it.t}" } ?: ""), null)
             Alarms.plan(); return
         }
         val t = Store.task(i.getStringExtra("id")) ?: return
@@ -80,7 +81,7 @@ class AlarmReceiver : BroadcastReceiver() {
             "hour" -> { LocalDateTime.now().plusHours(1).let { x -> Store.change(t.id) { it.copy(due = x.toLocalDate().toString(), time = "%02d:%02d".format(java.util.Locale.ROOT, x.hour, x.minute), rem = 0) } }; nm.cancel(n) }
             "tomorrow" -> { Store.change(t.id) { it.copy(due = today.plusDays(1).toString()) }; nm.cancel(n) }
             else -> {
-                if (!t.done) Alarms.show(c, n, t.t, listOfNotNull(t.clock?.let(::clockText), Store.project(t.proj)?.name).joinToString(", "), t.id)
+                if (!t.done) Alarms.show(c, n, t.t, listOfNotNull(t.clock?.let(::clockText), t.place.ifEmpty { null }, Store.project(t.proj)?.name).joinToString(", "), t.id)
                 Alarms.plan()
             }
         }

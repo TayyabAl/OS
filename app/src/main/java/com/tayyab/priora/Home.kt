@@ -22,11 +22,11 @@ import java.time.LocalTime
     val db = Store.db; val now = LocalDate.now(); val key = now.toString()
     val top = db.tasks.filter { !it.hist && (it.parent == null || Store.task(it.parent) == null || it.due != null) }
     val open = top.filter { !it.done }
-    val late = open.filter { it.date != null && it.date!! < now }.sortedWith(smart)
-    val today = open.filter { it.date == now || (it.day == key && (it.date == null || it.date!! > now)) }.sortedWith(compareBy<Task>({ it.time.takeIf { _ -> it.date == now } ?: "99" }, { it.p }, { it.order }))
+    val late = open.filter { it.late(now) }.sortedWith(smart)
+    val today = open.filter { it.on(now) == now || (it.day == key && (it.date == null || it.date!! > now)) }.sortedWith(compareBy<Task>({ it.time.takeIf { _ -> it.on(now) == now } ?: "99" }, { it.p }, { it.order }))
     val done = db.tasks.filter { it.done && it.parent == null && dayOf(it.doneAt) == now }.sortedByDescending { it.doneAt }
     val events = rememberEvents(now, now)
-    val ideas = open.filter { it.day != key && (it.date == null || it.date!! > now) && it.parent == null }.sortedWith(compareBy<Task> { it.p }.then(smart)).take(4)
+    val ideas = open.filter { !it.meets && it.day != key && (it.date == null || it.date!! > now) && it.parent == null }.sortedWith(compareBy<Task> { it.p }.then(smart)).take(4)
     var showDone by remember { mutableStateOf(false) }; var showIdeas by remember { mutableStateOf(true) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
@@ -35,7 +35,7 @@ import java.time.LocalTime
                 Txt(fmt(now, "EEEE, d MMMM"), 15.sp, c = pal.mut, m = Modifier.weight(1f)); IcoBtn("search", "Search") { nav.go("search") }; IcoBtn("user", "You and settings") { nav.go("me") } }
             val h = LocalTime.now().hour; val n = db.name.trim().split(" ").first()
             Txt((if (h < 5) "Good night" else if (h < 12) "Good morning" else if (h < 17) "Good afternoon" else "Good evening") + if (n.isEmpty()) "" else ", $n", 30.sp, FontWeight.SemiBold, m = Modifier.padding(horizontal = 20.dp), lh = 35.sp)
-            Txt(if (today.isEmpty() && late.isEmpty()) (if (done.isEmpty()) "Nothing is planned for today" else "Everything for today is done") else listOfNotNull(today.size.takeIf { it > 0 }?.let { plural(it, "task") + " today" }, late.size.takeIf { it > 0 }?.let { "$it overdue" }, done.size.takeIf { it > 0 }?.let { "$it done" }).joinToString(", "), 16.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Txt(if (today.isEmpty() && late.isEmpty()) (if (done.isEmpty()) "Nothing is planned for today" else "Everything for today is done") else listOfNotNull(today.count { it.meets }.takeIf { it > 0 }?.let { plural(it, "event") }, today.count { !it.meets }.takeIf { it > 0 }?.let { plural(it, "task") + " today" }, late.size.takeIf { it > 0 }?.let { "$it overdue" }, done.size.takeIf { it > 0 }?.let { "$it done" }).joinToString(", "), 16.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
         item("week") { WeekBlocks(now) { nav.day = it; nav.calMode = "Day"; nav.tab("calendar") } }
         item("sample") { SampleBar() }

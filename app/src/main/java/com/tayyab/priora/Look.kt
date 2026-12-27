@@ -70,7 +70,8 @@ fun onColor(c: Color) = if (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue 
     val s = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.ink, onPrimary = p.onInk, background = p.bg, surface = p.bg, onSurface = p.ink, onBackground = p.ink,
         surfaceContainerHigh = p.sheet, surfaceContainerHighest = p.soft, surfaceContainerLow = p.sheet, surfaceContainer = p.sheet, surfaceVariant = p.soft, onSurfaceVariant = p.mut, outline = p.mut, outlineVariant = p.line,
         primaryContainer = p.ink, onPrimaryContainer = p.onInk, secondaryContainer = p.soft, onSecondaryContainer = p.ink, tertiaryContainer = p.soft, onTertiaryContainer = p.ink, secondary = p.ink, onSecondary = p.onInk)
-    val t = Typography().run { fun TextStyle.g() = copy(fontFamily = Geist); copy(displayLarge.g(), displayMedium.g(), displaySmall.g(), headlineLarge.g(), headlineMedium.g(), headlineSmall.g(), titleLarge.g(), titleMedium.g(), titleSmall.g(), bodyLarge.g(), bodyMedium.g(), bodySmall.g(), labelLarge.g(), labelMedium.g(), labelSmall.g()) }
+    fun TextStyle.g() = copy(fontFamily = Geist)
+    val t = Typography().run { copy(displayLarge.g(), displayMedium.g(), displaySmall.g(), headlineLarge.g(), headlineMedium.g(), headlineSmall.g(), titleLarge.g(), titleMedium.g(), titleSmall.g(), bodyLarge.g(), bodyMedium.g(), bodySmall.g(), labelLarge.g(), labelMedium.g(), labelSmall.g()) }
     MaterialTheme(s, typography = t) { CompositionLocalProvider(LocalPal provides p, LocalContentColor provides p.ink, content = content) }
 }
 
@@ -84,10 +85,12 @@ fun dayName(d: LocalDate, now: LocalDate = LocalDate.now()): String = when (Chro
     else -> fmt(d, if (d.year == now.year) "d MMM" else "d MMM yyyy")
 }
 fun repText(r: String) = Parse.base(r).split(", ").joinToString(", ") { w -> w.split(" ").joinToString(" ") { if (it.endsWith("day") && it !in listOf("day", "weekday", "workday", "everyday")) it.replaceFirstChar(Char::uppercase) else it } }.replaceFirstChar(Char::uppercase)
+val Kinds = listOf(Triple("task", "Task", "circle-check"), Triple("event", "Event", "calendar-days"), Triple("appointment", "Appointment", "user"))
+fun lenText(m: Int) = if (m < 60) "$m min" else if (m % 60 == 0) plural(m / 60, "hour") else "${m / 60} h ${m % 60} min"
 fun remText(r: Int?) = when (r) { null -> "No reminder"; 0 -> "At the time"; 60 -> "1 hour before"; 1440 -> "1 day before"; else -> "$r minutes before" }
 
 /** What to do first: earlier day, then the clock, then importance. */
-val smart = compareBy<Task>({ it.due ?: "9" }, { it.time ?: "99" }, { it.p }, { it.order }, { it.at })
+val smart = compareBy<Task>({ it.on()?.toString() ?: "9" }, { it.time ?: "99" }, { it.p }, { it.order }, { it.at })
 fun sorter(s: String): Comparator<Task> = when (s) {
     "Priority" -> compareBy<Task> { it.p }.then(smart); "Name" -> compareBy { it.t.lowercase() }; "Newest" -> compareByDescending { it.at }
     "My order" -> compareBy({ it.order }, { it.at }); else -> smart

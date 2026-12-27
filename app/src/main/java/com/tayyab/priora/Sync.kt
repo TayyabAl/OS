@@ -29,8 +29,13 @@ object Sync {
         return o
     }
 
+    private val KINDS = listOf("event", "appointment")
+    fun tags(t: Task) = JSONArray(t.labels + if (t.meets) listOf(t.kind) else emptyList())
+    fun words(t: Task) = listOf(t.note, if (t.place.isEmpty()) "" else "Place: ${t.place}").filter { it.isNotEmpty() }.joinToString("\n")
+    private val placeLine = Regex("(?im)^place:[ \\t]*(.+)$\\n?")
+
     fun addTask(t: Task) = cmd("item_add", JSONObject().apply {
-        put("content", t.t); put("description", t.note); put("priority", 5 - t.p); put("labels", JSONArray(t.labels))
+        put("content", t.t); put("description", words(t)); put("priority", 5 - t.p); put("labels", tags(t))
         if (t.due != null) put("due", dueJson(t))
         if (t.parent != null) put("parent_id", t.parent) else {
             if (t.proj != null) put("project_id", t.proj)
@@ -42,9 +47,9 @@ object Sync {
     fun changes(a: Task, b: Task, inbox: String?): List<String> {
         val o = JSONObject()
         if (a.t != b.t) o.put("content", b.t)
-        if (a.note != b.note) o.put("description", b.note)
+        if (words(a) != words(b)) o.put("description", words(b))
         if (a.p != b.p) o.put("priority", 5 - b.p)
-        if (a.labels != b.labels) o.put("labels", JSONArray(b.labels))
+        if (a.labels != b.labels || a.kind != b.kind) o.put("labels", tags(b))
         if (a.due != b.due || a.time != b.time || a.rep != b.rep) o.put("due", dueJson(b))
         val out = ArrayList<String>()
         if (o.length() > 0) out += cmd("item_update", o.put("id", b.id))
@@ -87,9 +92,11 @@ object Sync {
         }
         val base = old ?: Task(o.getString("id"), "")
         val proj = o.s("project_id")
+        val text = o.optString("description"); val labels = o.optJSONArray("labels").strings()
         return base.copy(
-            id = o.getString("id"), t = o.optString("content"), note = o.optString("description"), p = (5 - o.optInt("priority", 1)).coerceIn(1, 4),
-            proj = if (proj == inbox) null else proj, sec = o.s("section_id"), parent = o.s("parent_id"), labels = o.optJSONArray("labels").strings(),
+            id = o.getString("id"), t = o.optString("content"), note = text.replace(placeLine, "").trim(), place = placeLine.find(text)?.groupValues?.get(1)?.trim().orEmpty(),
+            kind = KINDS.firstOrNull { k -> labels.any { it.equals(k, true) } } ?: "task", p = (5 - o.optInt("priority", 1)).coerceIn(1, 4),
+            proj = if (proj == inbox) null else proj, sec = o.s("section_id"), parent = o.s("parent_id"), labels = labels.filter { l -> KINDS.none { it.equals(l, true) } },
             due = date, time = time, rep = if (due?.optBoolean("is_recurring") == true) due.s("string") else null,
             done = o.optBoolean("checked"),
             doneAt = if (!o.optBoolean("checked")) 0 else runCatching { Instant.parse(o.getString("completed_at")).toEpochMilli() }.getOrDefault(System.currentTimeMillis()),

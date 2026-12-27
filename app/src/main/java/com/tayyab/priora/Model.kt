@@ -30,6 +30,9 @@ data class Task(
     /** A record that a repeating task was done once. Never synced. */
     val hist: Boolean = false,
     val sample: Boolean = false,
+    /** "task", "event" or "appointment". Todoist and Claude see the last two as a tag of that name. */
+    val kind: String = "task",
+    val place: String = "",
 )
 
 data class Project(
@@ -57,6 +60,12 @@ data class Db(
 )
 
 val Task.date: LocalDate? get() = due?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+val Task.meets get() = kind != "task"
+/** The day it counts for now. An event that repeats is not ticked off, so it moves on by itself. */
+fun Task.on(now: LocalDate = LocalDate.now()): LocalDate? { val d = date ?: return null; return if (!meets || rep == null || done || d >= now) d else Parse.next(rep, d, now.minusDays(1)) ?: d }
+/** Late is for things to do. An event that is over is simply over. */
+fun Task.late(now: LocalDate = LocalDate.now()) = !meets && !done && date.let { it != null && it < now }
+fun Task.over(now: LocalDate = LocalDate.now()) = meets && on(now).let { it != null && it < now }
 val Task.clock: LocalTime? get() = time?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
 
 private fun JSONObject.s(k: String): String? = if (isNull(k)) null else optString(k).ifEmpty { null }
@@ -66,13 +75,15 @@ fun Task.json() = JSONObject().apply {
     put("labels", JSONArray(labels)); put("due", due); put("time", time); put("rep", rep); put("dur", dur)
     put("rem", rem ?: -1); put("day", day); put("done", done); put("doneAt", doneAt); put("at", at); put("order", order)
     if (hist) put("hist", true); if (sample) put("sample", true)
+    if (kind != "task") put("kind", kind); if (place.isNotEmpty()) put("place", place)
 }
 
 fun taskOf(o: JSONObject) = Task(
     o.getString("id"), o.getString("t"), o.optString("note"), o.optInt("p", 4), o.s("proj"), o.s("sec"), o.s("parent"),
     o.optJSONArray("labels").strings(), o.s("due"), o.s("time"), o.s("rep"), o.optInt("dur", 30),
     o.optInt("rem", 0).takeIf { it >= 0 }, o.s("day"), o.optBoolean("done"), o.optLong("doneAt"), o.optLong("at"),
-    o.optLong("order"), o.optBoolean("hist"), o.optBoolean("sample")
+    o.optLong("order"), o.optBoolean("hist"), o.optBoolean("sample"),
+    o.optString("kind", "task"), o.optString("place")
 )
 
 fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }

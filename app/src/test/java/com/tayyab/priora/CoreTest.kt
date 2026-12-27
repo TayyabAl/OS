@@ -45,6 +45,13 @@ class CoreTest {
         val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, queue = listOf("{}"))
         assertEquals(d, dbOf(JSONObject(d.json().toString())))
     }
+    @Test fun events() {
+        val e = Task("a", "Visit", "Bring keys", kind = "event", place = "Blue Area", labels = listOf("work"), due = "2026-12-20", time = "11:00", rep = "every monday")
+        val a = JSONObject(Sync.addTask(e)).getJSONObject("args"); assertEquals("[\"work\",\"event\"]", a.getJSONArray("labels").toString()); assertEquals("Bring keys\nPlace: Blue Area", a.getString("description"))
+        val b = Sync.task(a.put("id", "a").put("project_id", "IN"), null, "IN"); assertEquals("event", b.kind); assertEquals("Blue Area", b.place); assertEquals("Bring keys", b.note); assertEquals(listOf("work"), b.labels)
+        assertEquals(sun.plusDays(1), e.on(sun)); assertFalse(e.late(sun)); assertTrue(e.copy(rep = null).over(sun)); assertTrue(e.copy(kind = "task", rep = null).late(sun))
+        assertEquals(e, taskOf(JSONObject(e.json().toString())))
+    }
     @Test fun todoist() {
         val local = Db(listOf(Task("t1", "Old", proj = "p1", day = "2026-12-27", dur = 60)), listOf(Project("p1", "New one")))
         val q = Sync.everything(local); assertEquals(2, q.size)

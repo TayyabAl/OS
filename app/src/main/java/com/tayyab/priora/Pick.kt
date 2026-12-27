@@ -89,6 +89,6 @@ import java.time.ZoneOffset
     }
 }
 
-@Composable fun AskName(title: String, hint: String, close: () -> Unit, set: (String) -> Unit) { var v by remember { mutableStateOf("") }
-    Sheet(title, close) { Field(v, { v = it }, hint, Modifier.padding(horizontal = 20.dp)); Btn("Add", Modifier.fillMaxWidth().padding(20.dp), v.isNotBlank()) { set(v.trim()); close() } } }
+@Composable fun AskName(title: String, hint: String, close: () -> Unit, first: String = "", set: (String) -> Unit) { var v by remember { mutableStateOf(first) }
+    Sheet(title, close) { Field(v, { v = it }, hint, Modifier.padding(horizontal = 20.dp)); Btn("Save", Modifier.fillMaxWidth().padding(20.dp), v.isNotBlank() || first.isNotEmpty()) { set(v.trim()); close() } } }
 @Composable fun Sure(title: String, text: String, yes: String, close: () -> Unit, go: () -> Unit) = AlertDialog(close, { TextButton({ go(); close() }) { Text(yes, color = Prio[0]) } }, dismissButton = { TextButton(close) { Text("Cancel") } }, title = { Text(title) }, text = { Text(text) }, containerColor = pal.sheet)

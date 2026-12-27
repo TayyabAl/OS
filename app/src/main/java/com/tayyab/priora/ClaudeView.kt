@@ -35,7 +35,7 @@ object Claude {
     }
     /** Without Todoist Claude can't see the tasks, so the open ones go along as text. */
     fun list(): String { val now = LocalDate.now(); return "\n\nToday is ${fmt(now, "EEEE d MMMM yyyy")}. My open tasks:\n" + Store.db.tasks.filter { !it.done && it.parent == null }.sortedWith(smart).take(80).joinToString("\n") { t ->
-        "- ${t.t}" + (t.date?.let { ", ${fmt(it, "EEE d MMM")}" } ?: "") + (t.clock?.let { " ${clockText(it)}" } ?: "") + (if (t.p < 4) ", priority ${t.p}" else "") + (Store.project(t.proj)?.let { ", ${it.name}" } ?: "") } }
+        "- ${if (t.meets) "${t.kind}: " else ""}${t.t}" + (t.on()?.let { ", ${fmt(it, "EEE d MMM")}" } ?: "") + (t.clock?.let { " ${clockText(it)}" } ?: "") + (if (t.p < 4) ", priority ${t.p}" else "") + (Store.project(t.proj)?.let { ", ${it.name}" } ?: "") } }
     fun ago(ms: Long): String { val m = (System.currentTimeMillis() - ms) / 60000; return if (ms == 0L) "not yet" else if (m < 1) "just now" else if (m < 60) "${plural(m.toInt(), "minute")} ago" else if (m < 1440) "${plural((m / 60).toInt(), "hour")} ago" else dayName(dayOf(ms)).lowercase() }
 }
 
@@ -60,7 +60,7 @@ object Claude {
                 Field(token, { token = it.trim(); err = null }, "API token", Modifier.padding(top = 10.dp), opt = KeyboardOptions(keyboardType = KeyboardType.Password), look = PasswordVisualTransformation())
                 if (err != null) Txt(err!!, 14.sp, c = if (pal.dark) androidx.compose.ui.graphics.Color(0xFFFF7A70) else Prio[0], m = Modifier.padding(top = 8.dp))
                 Btn(if (Store.syncing) "Connecting" else "Connect", Modifier.fillMaxWidth().padding(top = 10.dp), token.length > 10 && !Store.syncing) { Store.connect(token) { e -> err = e; if (e == null) { token = ""; Store.toast = Store.Toast("Connected. Your tasks are syncing") } } } }
-            step(3, "Turn on Todoist in Claude", "In the Claude app, open Settings, then Connectors, and connect Todoist with the same account.")
+            step(3, "Turn on Todoist in Claude", "In the Claude app, open Settings, then Connectors, and connect Todoist with the same account. For meetings, Claude adds the tag \"event\" or \"appointment\".")
         }
         Head("Ask Claude")
         val t = if (on) "" else Claude.list(); val my = if (on) "Look at my Todoist. " else "Look at my task list below. "

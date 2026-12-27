@@ -28,10 +28,10 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
 class Smart(val id: String, val name: String, val icon: String, val color: Color)
-val Smarts = listOf(Smart("inbox", "Inbox", "inbox", Color(0xFF3569F0)), Smart("upcoming", "Upcoming", "calendar-days", Color(0xFF8E6BFF)), Smart("important", "Important", "flag", Prio[0]), Smart("all", "All tasks", "layers", Color(0xFF12A5A0)), Smart("done", "Completed", "circle-check", Color(0xFF22A565)))
+val Smarts = listOf(Smart("inbox", "Inbox", "inbox", Color(0xFF3569F0)), Smart("schedule", "Events and appointments", "calendar", Color(0xFFE85BB4)), Smart("upcoming", "Upcoming", "calendar-days", Color(0xFF8E6BFF)), Smart("important", "Important", "flag", Prio[0]), Smart("all", "All tasks", "layers", Color(0xFF12A5A0)), Smart("done", "Completed", "circle-check", Color(0xFF22A565)))
 
 fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.done && it.parent == null }; return when (id) {
-    "inbox" -> o.filter { it.proj == null }; "upcoming" -> o.filter { it.due != null }; "important" -> o.filter { it.p == 1 }
+    "inbox" -> o.filter { it.proj == null }; "upcoming" -> o.filter { it.due != null && !it.over() }; "schedule" -> o.filter { it.meets && !it.over() }; "important" -> o.filter { it.p == 1 }
     "done" -> Store.db.tasks.filter { it.done && it.parent == null }.sortedByDescending { it.doneAt }; else -> o } }
 
 @Composable fun Projects(nav: Nav, pad: PaddingValues) {
@@ -42,14 +42,14 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.don
             Row(Modifier.fillMaxWidth().clickable { nav.go("list", s.id) }.heightIn(min = 52.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico(s.icon, 22.dp, s.color); Txt(s.name, 16.sp, m = Modifier.weight(1f)); if (n > 0) Txt("$n", 15.sp, c = pal.mut) } }
         item { Head("Your projects") { IcoBtn("plus", "New project") { new = true } } }
         if (db.projects.isEmpty()) item { Empty("No projects yet", "A project holds the tasks for one goal, such as a job search or a house move."); Btn2("New project", Modifier.padding(horizontal = 20.dp), "plus") { new = true } }
-        items(db.projects, { it.id }) { p -> val all = db.tasks.filter { it.proj == p.id && it.parent == null && !it.hist }; val d = all.count { it.done }; val left = all.size - d; val late = all.count { !it.done && it.date != null && it.date!! < LocalDate.now() }
+        items(db.projects, { it.id }) { p -> val all = db.tasks.filter { it.proj == p.id && it.parent == null && !it.hist }; val d = all.count { it.done }; val left = all.size - d; val late = all.count { it.late() }
             Row(Modifier.animateItem().fillMaxWidth().clickable { nav.go("project", p.id) }.padding(horizontal = 20.dp, vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).background(colorOf(p.color), RoundedCornerShape(11.dp)), Alignment.Center) { Txt(p.name.take(1).uppercase(), 18.sp, FontWeight.SemiBold, onColor(colorOf(p.color))) }
                 Column(Modifier.weight(1f)) { Txt(p.name, 16.sp, FontWeight.Medium, max = 1); Txt((if (all.isEmpty()) "No tasks yet" else if (left == 0) "All done" else plural(left, "task") + " left") + if (late > 0) ", $late overdue" else "", 13.sp, c = pal.mut)
                     if (all.isNotEmpty()) Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(5.dp).background(pal.line, RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxWidth(d / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(3.dp))) } }
             } }
         val labels = db.tasks.filter { !it.done }.flatMap { it.labels }.groupingBy { it }.eachCount().toSortedMap()
-        if (labels.isNotEmpty()) item { Head("Labels"); FlowRow(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { labels.forEach { (l, n) -> Chip("$l  $n", icon = "tag") { nav.go("label", l) } } } }
+        if (labels.isNotEmpty()) item { Head("Tags"); FlowRow(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { labels.forEach { (l, n) -> Chip("$l  $n", icon = "tag") { nav.go("label", l) } } } }
     }
 }
 
@@ -61,11 +61,11 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.don
 @Composable fun SmartList(id: String, nav: Nav, pad: PaddingValues) {
     val s = Smarts.first { it.id == id }; var sort by remember { mutableStateOf("Smart") }; val l = smartTasks(id)
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
-        Top(s.name, nav) { if (id != "done" && id != "upcoming") Menu("arrow-up-down", "Sort", listOf("Smart", "Priority", "Name", "Newest").map { it to { sort = it } }) }
+        Top(s.name, nav) { if (id !in listOf("done", "upcoming", "schedule")) Menu("arrow-up-down", "Sort", listOf("Smart", "Priority", "Name", "Newest").map { it to { sort = it } }) }
         LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
-            if (l.isEmpty()) item { Empty(if (id == "inbox") "Inbox is clear" else if (id == "done") "Nothing completed yet" else "Nothing here", when (id) { "inbox" -> "Tasks without a project wait here."; "important" -> "Tasks with priority 1 show up here."; "done" -> "Tasks you finish are kept here."; else -> "Tap + to add a task." }) }
+            if (l.isEmpty()) item { Empty(if (id == "inbox") "Inbox is clear" else if (id == "done") "Nothing completed yet" else "Nothing here", when (id) { "inbox" -> "Tasks without a project wait here."; "schedule" -> "Tap + and choose Event or Appointment."; "important" -> "Tasks with priority 1 show up here."; "done" -> "Tasks you finish are kept here."; else -> "Tap + to add a task." }) }
             when (id) {
-                "upcoming" -> l.sortedWith(smart).groupBy { if (it.date!! < LocalDate.now()) LocalDate.MIN else it.date!! }.forEach { (d, x) -> item("h$d") { Head(if (d == LocalDate.MIN) "Overdue" else dayName(d) + if (dayName(d).any(Char::isDigit)) "" else ", ${fmt(d, "d MMM")}", x.size) }; tasks("u", x, nav, d == LocalDate.MIN) }
+                "upcoming", "schedule" -> l.sortedWith(smart).groupBy { if (it.late()) LocalDate.MIN else it.on() ?: LocalDate.MAX }.forEach { (d, x) -> item("h$d") { Head(if (d == LocalDate.MIN) "Overdue" else if (d == LocalDate.MAX) "No date" else dayName(d) + if (dayName(d).any(Char::isDigit)) "" else ", ${fmt(d, "d MMM")}", x.size) }; tasks("u", x, nav, d == LocalDate.MIN) }
                 "done" -> l.take(300).groupBy { dayOf(it.doneAt) }.forEach { (d, x) -> item("h$d") { Head(dayName(d), x.size) }; tasks("c", x, nav, false) }
                 else -> tasks("s", l.sortedWith(sorter(sort)), nav, showProject = id != "inbox")
             }
@@ -106,11 +106,11 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.don
     var q by remember { mutableStateOf("") }; var p by remember { mutableStateOf<Int?>(null) }; var w by remember { mutableStateOf<String?>(null) }; var proj by remember { mutableStateOf<String?>(null) }
     val f = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { f.requestFocus() } }
     val now = LocalDate.now(); val any = q.isNotBlank() || p != null || w != null || proj != null
-    val l = if (!any) emptyList() else Store.db.tasks.filter { t -> !t.hist && q.trim().lowercase().split(" ").all { x -> x in (t.t + " " + t.note + " " + t.labels.joinToString(" ") { "@$it" } + " " + (Store.project(t.proj)?.name ?: "inbox")).lowercase() } && (p == null || t.p == p) && (proj == null || t.proj == proj) && when (w) { "Overdue" -> !t.done && t.date != null && t.date!! < now; "Next 7 days" -> !t.done && t.date != null && t.date!! in now..now.plusDays(6); "No date" -> !t.done && t.due == null; "Done" -> t.done; else -> true } }.sortedWith(compareBy<Task> { it.done }.then(smart))
+    val l = if (!any) emptyList() else Store.db.tasks.filter { t -> !t.hist && q.trim().lowercase().split(" ").all { x -> x in (t.t + " " + t.note + " " + t.place + " " + t.labels.joinToString(" ") { "@$it" } + " " + (Store.project(t.proj)?.name ?: "inbox")).lowercase() } && (p == null || t.p == p) && (proj == null || t.proj == proj) && when (w) { "Overdue" -> t.late(now); "Events" -> t.meets; "Next 7 days" -> !t.done && t.on(now) != null && t.on(now)!! in now..now.plusDays(6); "No date" -> !t.done && t.due == null; "Done" -> t.done; else -> true } }.sortedWith(compareBy<Task> { it.done }.then(smart))
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
         Row(Modifier.padding(start = 8.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) { IcoBtn("arrow-left", "Back") { nav.back() }; Field(q, { q = it }, "Search tasks", Modifier.focusRequester(f)) }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
-            for (s in listOf("Overdue", "Next 7 days", "No date", "Done")) Chip(s, w == s) { w = if (w == s) null else s }
+            for (s in listOf("Overdue", "Next 7 days", "Events", "No date", "Done")) Chip(s, w == s) { w = if (w == s) null else s }
             for (n in 1..3) Chip("Priority $n", p == n, "flag", if (p == n) null else Prio[n - 1]) { p = if (p == n) null else n }
             Store.db.projects.forEach { x -> Chip(x.name, proj == x.id) { proj = if (proj == x.id) null else x.id } } }
         LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { if (any && l.isEmpty()) item { Empty("No task matches", "Try fewer words, or turn off a filter.") }; if (any && l.isNotEmpty()) item { Txt(plural(l.size, "task"), 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }; tasks("q", l, nav) }
