@@ -61,7 +61,7 @@ class CoreTest {
     @Test fun groceries() {
         fun s(x: String) = Shop.split(x)
         assertEquals("Aloo" to "2 kg", s("2 kg aloo")); assertEquals("Doodh" to "2", s("doodh 2")); assertEquals("Eggs" to "1 dozen", s("1 dozen eggs")); assertEquals("Olive oil" to "", s("olive oil")); assertEquals("Milk" to "500ml", s("500ml milk")); assertEquals("Eggs" to "12", s("eggs x12"))
-        assertEquals("Doughnuts" to "", s("doughnuts")); assertEquals("Lemons" to "3", s("3 lemons")); assertEquals("7up" to "", s("7up"))
+        assertEquals("Doughnuts" to "", s("doughnuts")); assertEquals("Lemons" to "3", s("3 lemons")); assertEquals("7up" to "", s("7up")); assertEquals("Bread" to "2", s("2x bread")); assertEquals("Tea" to "1 box", s("1 box tea")); assertEquals("Dove soap" to "", s("dove soap"))
         assertEquals(listOf("Aloo", "Doodh", "Anday", "Rice"), Shop.many("2 kg aloo, doodh aur anday\n- rice").map { it.first })
         for ((n, a) in listOf("aloo" to "Fruit and vegetables", "Doodh" to "Dairy and eggs", "Boneless chicken" to "Meat and fish", "ice cream" to "Frozen", "basmati rice" to "Rice, flour and pulses", "Peanut butter" to "Spices, oil and sauces", "Butter" to "Dairy and eggs", "chai patti" to "Drinks", "surf" to "House and cleaning", "Toothpaste" to "Personal care", "Screws" to "Other", "steam iron" to "Other")) assertEquals(n, a, Shop.aisle(n))
         assertEquals("Snacks", Shop.aisle("Screws", mapOf("screws" to "Snacks")))

@@ -56,11 +56,11 @@ object Shop {
 
     private const val UNIT = "kg|kilo|kilos|g|gm|gram|grams|l|litre|litres|liter|liters|ml|dozen|darjan|pack|packs|packet|packets|pcs|pieces|bottle|bottles|box|boxes|tin|tins|can|cans|bag|bags|pao|paao|lb|lbs|oz"
     private const val NUM = "\\d+(?:[./]\\d+)?|half|aadha|adha|ek|do|teen"
-    private val before = Regex("^((?:$NUM)\\s*(?:x\\s+|(?:$UNIT)\\b)?|(?:$NUM)\\s*x)\\s*(?:of\\s+)?(.*\\p{L}.*)$", RegexOption.IGNORE_CASE)
+    private val before = Regex("^(\\d+(?:[./]\\d+)?\\s*(?:$UNIT)\\b|(?:$NUM)\\s+(?:$UNIT)\\b|\\d+(?:[./]\\d+)?\\s*x(?=\\s)|(?:$NUM)(?=\\s))\\s*(?:of\\s+)?(.*\\p{L}.*)$", RegexOption.IGNORE_CASE)
     private val after = Regex("^(.*?\\p{L}.*?)\\s+(?:x\\s*)?((?:$NUM)\\s*(?:$UNIT)?)$", RegexOption.IGNORE_CASE)
     /** "2 kg aloo" is Aloo, 2 kg. So is "aloo 2 kg". */
     fun split(s: String): Pair<String, String> { val t = s.trim(); val m = before.matchEntire(t); val (q, n) = if (m != null) m.groupValues[1] to m.groupValues[2] else after.matchEntire(t)?.let { it.groupValues[2] to it.groupValues[1] } ?: ("" to t)
-        return n.trim().replaceFirstChar(Char::uppercase) to q.trim().removeSuffix("x").trim() }
+        return n.trim().replaceFirstChar(Char::uppercase) to q.trim().replace(Regex("(?<=\\d)\\s*x$", RegexOption.IGNORE_CASE), "") }
     /** One line may hold many things. "Rice, flour" is two, and so are two lines. */
     fun many(s: String) = s.split(Regex("[,\\n;،]|\\s+(?:and|aur)\\s+")).map { it.trim().trimStart('-', '*', '•', ' ') }.filter { it.isNotEmpty() }.map(::split)
 
