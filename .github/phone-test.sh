@@ -5,7 +5,7 @@ BAD=0 # a failed step is noted and the rest still runs, so one run shows everyth
 P=com.tayyab.priora; mkdir -p shots
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb pull /sdcard/ui.xml shots/ui.xml >/dev/null 2>&1 || true; }
 shot() { sleep 1; adb exec-out screencap -p > "shots/$1.png"; }
-see() { for _ in $(seq 1 10); do dump; if grep -qi -- "$1" shots/ui.xml; then echo "Seen: $1"; return 0; fi; sleep 1; done; echo "Not on screen: $1"; BAD=$((BAD+1)); shot "z-missing-$BAD"; return 1; }
+see() { for _ in $(seq 1 10); do dump; if grep -qi -- "$1" shots/ui.xml; then echo "Seen: $1"; return 0; fi; sleep 1; done; echo "Not on screen: $1"; BAD=$((BAD+1)); shot "z-missing-$BAD"; if [ $BAD -ge 14 ]; then echo "Errors found: too many, stopping"; exit 1; fi; return 1; }
 tap() { # tap the first thing whose text or label starts with $1
   see "$1" || return 0; read -r x y < <(python3 - "$1" <<'PY'
 import re,sys
@@ -36,7 +36,7 @@ see "My Day"; see "Good "; sleep 1; shot 03-myday
 
 # a task in Roman Urdu with a description: the time, priority and project are understood
 tap "Add a task"; sleep 1; shot 04-add-empty; typ "Ali ko call kal 5 baje p1 #Work"; see "5:00 PM"; see "High priority"; tap "Add a description"; typ "Ask about the price"; shot 05-add
-tap "Full screen"; see "Subtasks"; tap "Bold"; typ " today"; tap "Bullets"; shot 05b-full; tap "Add a subtask"; tap "Subtask"; typ "Find his number"; tap "Describe this subtask"; tap "Description of the subtask"; typ "Look in the old phone"; back; shot 05c-subtask
+tap "Full screen"; tap "Bold"; typ " today"; tap "Bullets"; shot 05b-full; back; see "Subtasks"; tap "Add a subtask"; tap "Subtask"; typ "Find his number"; back; tap "Describe this subtask"; tap "Description of the subtask"; typ "Look in the old phone"; back; shot 05c-subtask
 tap "Add task"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
 # a task two minutes from now: the gold bar must count down to it
 T=$(date -u -d "+3 hours" +%H:%M); true
@@ -50,8 +50,8 @@ adb shell pm grant $P android.permission.READ_CALENDAR; tap "My Day"; tap "Clien
 tap "Focus"; see "Start focus"; shot 17-focus; tap "Start focus"; see "Pause"; shot 18-focus-on; tap "Pause"; see "Go on"; tap "Stop"
 tap "Clock"; sleep 1; shot 19-clock; tap "Full screen clock"; sleep 1; shot 20-desk; back
 tap "Counter"; tap "New counter"; tap "Name"; typ "Istighfar"; back; tap "Create counter"; see "Istighfar"; tap "Istighfar"; for _ in 1 2 3 4 5; do adb shell input tap 360 700; done; see "5"; shot 21-counter; tap "Take back 1"; back; shot 22-counters
-tap "More"; see "Groceries"; shot 23-more; tap "Groceries"; see "Dairy and eggs"; tap "Milk, eggs"; typ "3 kg pyaz rs 450, dahi rs 200, sabun"; tap "Add to the list"; back; see "Rs 650"; see "Pyaz"; tap "Pyaz"; see "in the cart"; see "Rs 450"; shot 24-grocery; tap "Change Dahi"; see "Price in Rs"; shot 24b-price; back; back
-tap "Notes and diary"; tap "New note"; sleep 1; tap "Title"; typ "Ideas"; tap "Checklist"; typ "Call the printer"; adb shell input keyevent ENTER; typ "Buy paper"; tap "Bold"; typ " now"; back; shot 24c-note; back; see "Ideas"; shot 24d-notes; tap "Diary"; see "How was your day"; tap "Good"; shot 24e-diary; back
+tap "More"; see "Groceries"; shot 23-more; tap "Groceries"; see "Dairy and eggs"; tap "Milk, 2 kg"; typ "3 kg pyaz rs 450, dahi rs 200, sabun"; tap "Add to the list"; back; see "Rs 650"; see "Pyaz"; tap "Pyaz"; see "in the cart"; see "Rs 450"; shot 24-grocery; tap "Change Dahi"; see "Price in Rs"; shot 24b-price; back; back
+tap "Notes and diary"; tap "New note"; sleep 1; tap "Title"; typ "Ideas"; tap "Checklist"; typ "Call the printer"; adb shell input keyevent ENTER; typ "Buy paper"; tap "Bold"; typ " now"; back; shot 24c-note; back; see "Ideas"; shot 24d-notes; tap "Diary"; see "How was your day"; tap "Good"; shot 24e-diary; back; see "Habits"
 tap "Habits"; tap "New habit"; tap "Habit, such as"; typ "Morning walk"; back; shot 24f-habit; tap "Create habit"; see "Morning walk"; tap "Morning walk, Today"; see "1 of 1 done today"; shot 24g-habits; back
 tap "Daily review"; see "Tomorrow"; shot 24h-review; back; up; tap "Monthly report"; see "Tasks finished"; shot 24i-report; back
 tap "Lists"; up; up; tap "Start from a template"; shot 24j-templates; tap "Job interview"; see "Read about the company"; shot 24k-project; tap "More"

@@ -67,7 +67,7 @@ data class Sub(val id: String, val t: String = "", val note: String = "", val op
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(true), containerColor = pal.sheet, contentColor = pal.ink, dragHandle = null, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
         LaunchedEffect(Unit) { delay(120); runCatching { f.requestFocus() } }
         val voice = rememberVoice { v -> s = (s.trimEnd() + " " + v).trim() }
-        Fit { Column(Modifier.fillMaxWidth().then(if (full) Modifier.fillMaxHeight() else Modifier).animateContentSize()) {
+        Fit { Column(Modifier.fillMaxWidth().then(if (full) Modifier.fillMaxHeight().statusBarsPadding() else Modifier).animateContentSize()) {
             // The handle: pull it up for the whole screen, down for the small window.
             Box(Modifier.fillMaxWidth().pointerInput(Unit) { detectVerticalDragGestures { ch, dy -> ch.consume(); if (dy < -6) full = true else if (dy > 6) full = false } }.padding(vertical = 10.dp), Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).background(pal.mut.copy(alpha = .4f), RoundedCornerShape(2.dp))) }
             Row(Modifier.padding(start = 20.dp, end = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
