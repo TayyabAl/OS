@@ -74,7 +74,7 @@ sleep 45
 adb shell dumpsys notification --noredact | grep -A25 "pkg=$P" | grep -E "android.title|android.text" | head -4 | tee shots/ring.txt
 adb shell cmd statusbar expand-notifications; sleep 2; shot 9-alarm
 grep -q "android.title" shots/ring.txt
-grep -q "1 overdue" shots/ring.txt
+adb shell dumpsys notification --noredact > shots/n.txt; grep -q "1 meeting, 2 overdue. First: Client review" shots/n.txt; rm shots/n.txt
 
 adb logcat -d > shots/logcat.txt
 echo "App uid: $(adb shell pm list packages -U $P)"
