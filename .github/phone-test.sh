@@ -46,24 +46,29 @@ adb shell cmd statusbar expand-notifications; sleep 2; shot 07-notification; adb
 up; shot 08-myday-scrolled
 tap "Calendar"; see "Client meeting"; shot 09-days; tap "Month"; shot 10-month; tap "Week"; shot 11-week; tap "Day"; shot 12-day
 tap "Lists"; see "Inbox"; shot 13-lists; up; tap "Product launch"; see "To do"; shot 14-project; tap "Show as board"; shot 15-board; back
-adb shell pm grant $P android.permission.READ_CALENDAR; tap "My Day"; tap "Client meeting"; see "Place"; shot 16-task; back
+adb shell pm grant $P android.permission.READ_CALENDAR; tap "My Day"; tap "Client meeting"; see "Place"; tap "Notes"; see "What we talked about"; shot 16b-meeting; back; see "Open the meeting notes"; shot 16-task; back
 tap "Focus"; see "Start focus"; shot 17-focus; tap "Start focus"; see "Pause"; shot 18-focus-on; tap "Pause"; see "Go on"; tap "Stop"
 tap "Clock"; sleep 1; shot 19-clock; tap "Full screen clock"; sleep 1; shot 20-desk; back
 tap "Counter"; tap "New counter"; tap "Name"; typ "Istighfar"; back; tap "Create counter"; see "Istighfar"; tap "Istighfar"; for _ in 1 2 3 4 5; do adb shell input tap 360 700; done; see "5"; shot 21-counter; tap "Take back 1"; back; shot 22-counters
 tap "More"; see "Groceries"; shot 23-more; tap "Groceries"; see "Dairy and eggs"; tap "Milk, 2 kg"; typ "3 kg pyaz rs 450, dahi rs 200, sabun"; tap "Add to the list"; back; see "Rs 650"; see "Pyaz"; tap "Pyaz"; see "in the cart"; see "Rs 450"; shot 24-grocery; tap "Change Dahi"; see "Price in Rs"; shot 24b-price; back; back
 tap "Notes and diary"; tap "New notebook"; tap "Notebook name"; typ "Work"; back; tap "Create notebook"; see "Work"; tap "New page"; see "Meeting"; shot 24c-templates; tap "Meeting"; see "Decided"; shot 24d-page
-tap "Write here"; tap "Highlight"; typ "Client said yes"; tap "Heading"; back; shot 24e-page2; tap "Add to the page"; tap "Drawing or handwriting"; adb shell input swipe 150 500 500 800 400; adb shell input swipe 500 500 150 800 400; shot 24f-draw; tap "Done"; see "Meeting"; up; up; shot 24g-page3; back
+tap "Write here"; typ " Client said yes"; tap "Bold"; back; shot 24e-page2; tap "Add to the page"; tap "Drawing or handwriting"; adb shell input swipe 150 500 500 800 400; adb shell input swipe 500 500 150 800 400; shot 24f-draw; tap "Done"; see "Meeting"; up; up; shot 24g-page3; back
 see "Meeting"; shot 24h-notes; tap "Diary"; see "Tap to write"; tap "Good"; shot 24i-diary; tap "Tap to write"; tap "What happened today?"; typ "A calm and useful day"; back; shot 24j-diarypage; back; see "A calm and useful day"; back; see "Habits"
+# books: one through the file picker, one opened from outside
+python3 .github/books.py; adb push /tmp/morning.epub /sdcard/Download/ >/dev/null; adb push /tmp/plan.pdf /data/local/tmp/plan.pdf >/dev/null; adb shell chmod 644 /data/local/tmp/plan.pdf; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/morning.epub >/dev/null
+tap "Library"; see "Add your first book"; shot 24k-library; tap "Add a book"; sleep 3; shot 24l-picker; tap "morning.epub"; sleep 2; see "The Morning Walk"; tap "The Morning Walk"; see "Chapter One"; shot 24m-book; tap "Text and paper"; tap "Sepia"; tap "Larger"; tap "Larger"; shot 24n-look; back; shot 24o-sepia
+tap "Read aloud"; sleep 2; shot 24p-aloud; dump; grep -q "Stop reading aloud" shots/ui.xml && tap "Stop reading aloud"; tap "Bookmark this page"; adb shell input swipe 300 760 300 760 900; sleep 1; see "Keep in Notes"; shot 24q-line; tap "Highlight"; adb shell input swipe 300 760 300 760 900; tap "Keep in Notes"; up; up; tap "Contents and marks"; see "Chapter Two"; shot 24r-contents; tap "Chapter Two"; see "صبح"; shot 24s-urdu; tap "Search in the book"; tap "Word or line"; typ "river"; back; see "river"; shot 24t-find; back; back; see "Go on reading"; shot 24u-shelf
+adb shell am start -W -n $P/.MainActivity -a android.intent.action.VIEW -d file:///data/local/tmp/plan.pdf -t application/pdf >/dev/null; sleep 3; see "Page 1"; shot 24v-pdf; adb shell input tap 360 800; sleep .05; adb shell input tap 360 800; sleep 2; shot 24w-zoom; tap "Text and paper"; tap "Night"; back; up; shot 24x-night; back; see "Go on reading"; shot 24y-shelf2; back; see "Habits"
 tap "Habits"; tap "New habit"; tap "Habit, such as"; typ "Morning walk"; back; shot 25a-habit; tap "Create habit"; see "Morning walk"; tap "Morning walk, Today"; see "1 of 1 done today"; shot 25b-habits; back
 tap "Daily review"; see "Tomorrow"; shot 25c-review; back; up; tap "Monthly report"; see "Tasks finished"; shot 25d-report; back
 tap "Lists"; up; up; tap "Start from a template"; shot 25e-templates; tap "Job interview"; see "Read about the company"; shot 25f-project; tap "More"
 tap "Themes and wallpapers"; see "Harbour theme"; sleep 1; shot 25-themes
 for n in Harbour Maple Coffee; do see "$n theme" && tap "$n theme"; tap "My Day"; sleep 1; shot "26-$n"; tap "Themes"; done
-up; for n in Strategy Horizon Valley Study Grove Summit; do dump; if ! grep -q "$n theme" shots/ui.xml; then adb shell input swipe 360 600 360 1100; sleep 1; fi; tap "$n theme"; tap "My Day"; sleep 1; shot "27-$n"; tap "Themes"; done
+up; for n in Strategy Horizon Valley Study Grove Summit; do dump; if ! grep -q "$n theme" shots/ui.xml; then adb shell input swipe 360 600 360 1100; sleep 1; dump; grep -q "$n theme" shots/ui.xml || { up; up; }; fi; tap "$n theme"; tap "My Day"; sleep 1; shot "27-$n"; tap "Themes"; done
 adb shell cmd uimode night yes; sleep 2; tap "My Day"; shot 28-dark; adb shell cmd uimode night no; sleep 2
 tap "Themes"; tap "Emerald theme"; tap "More"; tap "Claude"; see "API token"; shot 29-claude; back
 # a PIN: set, asked for after a full stop, wrong one refused, right one opens
-tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; tap "Backup"; see "Daily copies"; back; tap "Settings"; see "Keep ringing"; back
+tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; up; tap "Backup"; see "Daily copies"; back; up; tap "Settings"; up; see "Keep ringing"; back
 adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; see "Enter your PIN"; for d in 1 1 1 1; do tap "$d"; done; see "Wrong PIN"
 for d in 2 5 8 0; do tap "$d"; done; see "My Day"
 tap "Calendar"; tap "Day"; tap "Next day"; up; see "Ali ko call"; tap "Ali ko call"; see "Ask about the price"; shot 29b-task; up; up; see "Find his number"; see "Photo or file"; shot 29c-subtasks; back

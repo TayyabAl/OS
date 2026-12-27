@@ -56,7 +56,11 @@ data class Habit(val id: String, val name: String, val color: String = "green", 
 /** A note, or with a [day] the diary page of that day. The text carries its bold and lists as Markdown. */
 data class Memo(val id: String, val title: String = "", val body: String = "", val at: Long = 0, val pin: Boolean = false, val color: String = "", val day: String = "", val mood: Int = 0,
     val book: String = "", /** The page this page lies in. */ val parent: String = "", val icon: String = "", /** A wallpaper's name, or one of [files]. */ val cover: String = "",
-    val tags: List<String> = emptyList(), val files: List<String> = emptyList(), val arch: Boolean = false, /** When it was thrown away. It is kept for 30 days. */ val trash: Long = 0, val lock: Boolean = false)
+    val tags: List<String> = emptyList(), val files: List<String> = emptyList(), val arch: Boolean = false, /** When it was thrown away. It is kept for 30 days. */ val trash: Long = 0, val lock: Boolean = false, /** The meeting this page was written in. */ val task: String = "")
+/** A place in a book. A [lit] one is a paragraph marked with colour, the others are bookmarks. */
+data class Mark(val pos: Int, val text: String = "", val lit: Boolean = false, val at: Long = 0)
+/** A book on the shelf. [pos] counts pages in a PDF and paragraphs in other books. */
+data class Read(val id: String, val title: String, val author: String = "", val file: String = "", val kind: String = "epub", val cover: String = "", val pos: Int = 0, val total: Int = 0, val at: Long = 0, val added: Long = 0, val done: Boolean = false, val marks: List<Mark> = emptyList(), /** The note its lines are kept in. */ val note: String = "")
 data class Book(val id: String, val name: String, val icon: String = "📓", val color: String = "blue")
 
 /** A search the user keeps. */
@@ -103,6 +107,13 @@ data class Db(
     val books: List<Book> = emptyList(),
     /** Notes one below the other instead of side by side. */
     val rows: Boolean = false,
+    val reads: List<Read> = emptyList(),
+    /** Minutes read on each day. */
+    val readDays: Map<String, Int> = emptyMap(),
+    val readGoal: Int = 15,
+    val readSize: Int = 18,
+    val paper: String = "Paper",
+    val serif: Boolean = true,
     /** What the groceries may cost. */
     val shopMax: Double = 0.0,
     val photo: String = "", val photoPale: Boolean = false, val photoAc: Long = 0x2C3E96,
@@ -162,8 +173,10 @@ fun Db.json(forBackup: Boolean = false) = JSONObject().apply {
     if (!forBackup) { put("photo", photo); put("photoPale", photoPale); put("photoAc", photoAc) }
     put("evening", evening); put("voice", voice); put("shopMax", shopMax); if (cals != null && !forBackup) put("cals", JSONArray(cals))
     put("habits", JSONArray(habits.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("on", JSONArray(it.on)).put("target", it.target).put("time", it.time).put("counter", it.counter).put("log", JSONObject(it.log)).put("at", it.at) }))
-    put("memos", JSONArray(memos.map { JSONObject().put("id", it.id).put("title", it.title).put("body", it.body).put("at", it.at).put("pin", it.pin).put("color", it.color).put("day", it.day).put("mood", it.mood).put("book", it.book).put("parent", it.parent).put("icon", it.icon).put("cover", it.cover).put("tags", JSONArray(it.tags)).put("files", JSONArray(it.files)).put("arch", it.arch).put("trash", it.trash).put("lock", it.lock) }))
+    put("memos", JSONArray(memos.map { JSONObject().put("id", it.id).put("title", it.title).put("body", it.body).put("at", it.at).put("pin", it.pin).put("color", it.color).put("day", it.day).put("mood", it.mood).put("book", it.book).put("parent", it.parent).put("icon", it.icon).put("cover", it.cover).put("tags", JSONArray(it.tags)).put("files", JSONArray(it.files)).put("arch", it.arch).put("trash", it.trash).put("lock", it.lock).put("task", it.task) }))
     put("books", JSONArray(books.map { JSONObject().put("id", it.id).put("name", it.name).put("icon", it.icon).put("color", it.color) })); put("rows", rows)
+    put("reads", JSONArray(reads.map { JSONObject().put("id", it.id).put("title", it.title).put("author", it.author).put("file", it.file).put("kind", it.kind).put("cover", it.cover).put("pos", it.pos).put("total", it.total).put("at", it.at).put("added", it.added).put("done", it.done).put("note", it.note).put("marks", JSONArray(it.marks.map { k -> JSONObject().put("pos", k.pos).put("text", k.text).put("lit", k.lit).put("at", k.at) })) }))
+    put("readDays", JSONObject(readDays)); put("readGoal", readGoal); put("readSize", readSize); put("paper", paper); put("serif", serif)
     put("cartAt", cartAt); put("aisles", JSONObject(aisles))
     put("filters", JSONArray(filters.map { JSONObject().put("name", it.name).put("q", it.q).put("p", it.p).put("w", it.w).put("proj", it.proj) }))
     if (!forBackup) {
@@ -187,8 +200,10 @@ fun dbOf(o: JSONObject) = Db(
     (o.optJSONObject("focus") ?: JSONObject()).let { FocusState(it.optString("phase"), it.optLong("end"), it.optLong("left"), it.optInt("round", 1), it.optString("task"), it.optInt("work", 25), it.optInt("rest", 5), it.optInt("long", 15), it.optInt("rounds", 4)) },
     o.optJSONObject("focused").ints(), o.optBoolean("pinNext", true), o.optBoolean("insist"), o.optBoolean("evening", true), if (o.has("cals")) o.optJSONArray("cals").strings() else null, o.optString("voice", "en-PK"),
     o.optJSONArray("habits").objects().map { h -> Habit(h.getString("id"), h.getString("name"), h.optString("color", "green"), h.optJSONArray("on").let { a -> if (a == null) (1..7).toList() else (0 until a.length()).map { a.getInt(it) } }, h.optInt("target", 1), h.optString("time"), h.optString("counter"), h.optJSONObject("log").ints(), h.optLong("at")) },
-    o.optJSONArray("memos").objects().map { Memo(it.getString("id"), it.optString("title"), it.optString("body"), it.optLong("at"), it.optBoolean("pin"), it.optString("color"), it.optString("day"), it.optInt("mood"), it.optString("book"), it.optString("parent"), it.optString("icon"), it.optString("cover"), it.optJSONArray("tags").strings(), it.optJSONArray("files").strings(), it.optBoolean("arch"), it.optLong("trash"), it.optBoolean("lock")) },
+    o.optJSONArray("memos").objects().map { Memo(it.getString("id"), it.optString("title"), it.optString("body"), it.optLong("at"), it.optBoolean("pin"), it.optString("color"), it.optString("day"), it.optInt("mood"), it.optString("book"), it.optString("parent"), it.optString("icon"), it.optString("cover"), it.optJSONArray("tags").strings(), it.optJSONArray("files").strings(), it.optBoolean("arch"), it.optLong("trash"), it.optBoolean("lock"), it.optString("task")) },
     o.optJSONArray("books").objects().map { Book(it.getString("id"), it.getString("name"), it.optString("icon", "📓"), it.optString("color", "blue")) }, o.optBoolean("rows"),
+    o.optJSONArray("reads").objects().map { Read(it.getString("id"), it.getString("title"), it.optString("author"), it.optString("file"), it.optString("kind", "epub"), it.optString("cover"), it.optInt("pos"), it.optInt("total"), it.optLong("at"), it.optLong("added"), it.optBoolean("done"), it.optJSONArray("marks").objects().map { k -> Mark(k.optInt("pos"), k.optString("text"), k.optBoolean("lit"), k.optLong("at")) }, it.optString("note")) },
+    o.optJSONObject("readDays").ints(), o.optInt("readGoal", 15), o.optInt("readSize", 18), o.optString("paper", "Paper"), o.optBoolean("serif", true),
     o.optDouble("shopMax", 0.0), o.optString("photo"), o.optBoolean("photoPale"), o.optLong("photoAc", 0x2C3E96)
 )
 

@@ -1,5 +1,6 @@
 package com.tayyab.priora
 
+import androidx.compose.foundation.horizontalScroll
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
@@ -33,10 +34,10 @@ import java.time.YearMonth
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
             if (eve) { item { Card { Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) { Txt(if (done.isEmpty()) "Tomorrow is a new start" else if (left.isEmpty()) "Everything is done" else "Well done", 19.sp, FontWeight.SemiBold); done.take(6).forEach { Txt("✓  ${it.t}", 15.sp, c = pal.mut, m = Modifier.padding(top = 5.dp), max = 1) }; if (done.size > 6) Txt("and ${done.size - 6} more", 14.sp, c = pal.mut, m = Modifier.padding(top = 5.dp)) } } }
                 if (left.isNotEmpty()) item { Head("Still open", left.size) { Lnk("All to tomorrow") { val b = left; b.forEach { t -> Store.change(t.id) { it.copy(due = now.plusDays(1).toString(), day = null) } }; Store.toast = Store.Toast("${plural(b.size, "task")} moved to tomorrow") { b.forEach { o -> Store.change(o.id) { it.copy(due = o.due, day = o.day) } } } } } }
-                items(left, { it.id }) { t -> Card(Modifier.animateItem()) { Plain(t, nav); Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) { Chip("Tomorrow", true) { move(t, now.plusDays(1)) }; Chip("Next week") { move(t, now.plusDays((8 - now.dayOfWeek.value).toLong())) }; Chip("No date") { move(t, null) } } } }
+                items(left, { it.id }) { t -> Card(Modifier.animateItem()) { Plain(t, nav); Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { Chip("Tomorrow", true) { move(t, now.plusDays(1)) }; Chip("Next week") { move(t, now.plusDays((8 - now.dayOfWeek.value).toLong())) }; Chip("No date") { move(t, null) } } } }
                 item { Head("Tomorrow", next.size) }; if (next.isEmpty()) item { Empty("Nothing yet", "What you move to tomorrow shows here.") }; items(next, { "n" + it.id }) { Card(Modifier.animateItem()) { Plain(it, nav) } }
                 item { Btn("Write in the diary", Modifier.fillMaxWidth().padding(12.dp)) { nav.notesTab = "Diary"; nav.go("note", Memos.page(now)) } } }
-            else { if (late.isNotEmpty()) { item { Head("Overdue", late.size) }; items(late.sortedWith(smart), { it.id }) { t -> Card(Modifier.animateItem()) { Plain(t, nav); Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) { Chip("Today", true) { move(t, now) }; Chip("Tomorrow") { move(t, now.plusDays(1)) }; Chip("No date") { move(t, null) } } } } }
+            else { if (late.isNotEmpty()) { item { Head("Overdue", late.size) }; items(late.sortedWith(smart), { it.id }) { t -> Card(Modifier.animateItem()) { Plain(t, nav); Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { Chip("Today", true) { move(t, now) }; Chip("Tomorrow") { move(t, now.plusDays(1)) }; Chip("No date") { move(t, null) } } } } }
                 item { Head("Today", today.size) }; if (today.isEmpty()) item { Empty("Nothing chosen yet", "Take a few things from below. Three to five is a good day.") }; items(today.sortedWith(smart), { "t" + it.id }) { Card(Modifier.animateItem()) { Plain(it, nav) } }
                 if (ideas.isNotEmpty()) { item { Head("Without a date") }; items(ideas, { "i" + it.id }) { t -> Card(Modifier.animateItem()) { Plain(t, nav) { IcoBtn("plus", "Do ${t.t} today", pal.ac) { Store.change(t.id) { it.copy(day = key) } } } } } }
                 item { Btn("Start the day", Modifier.fillMaxWidth().padding(12.dp)) { nav.tab("home") } } } } } }

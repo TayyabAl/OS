@@ -162,7 +162,7 @@ object Sync {
             projects.keys.removeAll { it !in pj && it !in new && it !in waiting && it !in refusedAdds }
         }
         val known = projects.keys
-        return Applied(db.copy(
+        return Applied(db.copy(memos = if (map.length() == 0) db.memos else db.memos.map { if (it.task.isEmpty()) it else it.copy(task = id(it.task)!!) }, 
             tasks = tasks.values.map { if (it.proj != null && it.proj !in known) it.copy(proj = null, sec = null) else it },
             projects = projects.values.sortedBy { it.order }, sections = sections.values.filter { it.proj in known }.sortedBy { it.order },
             inbox = inbox, syncToken = r.optString("sync_token", db.syncToken).ifEmpty { db.syncToken }, queue = queue, lastSync = System.currentTimeMillis()

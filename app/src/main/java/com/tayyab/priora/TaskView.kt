@@ -149,6 +149,8 @@ data class Sub(val id: String, val t: String = "", val note: String = "", val op
                 line("calendar", "Date", t.date?.let { dayName(it) + if (dayName(it).any(Char::isDigit)) "" else ", ${fmt(it, "d MMM")}" } ?: "Set a date", t.due != null) { pick = "date" }
                 line("clock", "Time", t.clock?.let(::clockText) ?: "Set a time", t.time != null) { pick = "time" }
                 if (t.meets) line("map-pin", "Place", t.place.ifEmpty { "Add a place" }, t.place.isNotEmpty()) { pick = "place" }
+                if (t.meets) { linkIn(t.place, Rich.plain(t.note))?.let { u -> line("video", "Link", "Join the meeting", true, pal.ac) { runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))) }.onFailure { Store.toast = Store.Toast("No app opens this link") } } }
+                    val page = Store.db.memos.firstOrNull { it.task == id && it.trash == 0L }; line("notebook-pen", "Notes", if (page == null) "Write meeting notes" else "Open the meeting notes", page != null) { put(); nav.go("note", page?.id ?: Memos.meeting(t.copy(t = title.ifBlank { t.t }))) } }
                 if (t.time != null) { line("bell", "Reminder", remText(t.rem), t.rem != null) { pick = "rem" }; line("timer", "Length", lenText(t.dur), true) { pick = "dur" } }
                 line("repeat", "Repeat", t.rep?.let(::repText) ?: "Does not repeat", t.rep != null) { pick = "rep" }
                 line("flag", "Priority", prioText(t.p), t.p < 4, Prio[t.p - 1]) { pick = "prio" }
