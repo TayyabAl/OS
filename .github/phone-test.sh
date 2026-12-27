@@ -36,6 +36,7 @@ see "My Day"; see "Good "; sleep 1; shot 03-myday
 
 # a task in Roman Urdu with a description: the time, priority and project are understood
 tap "Add a task"; sleep 1; shot 04-add-empty; typ "Ali ko call kal 5 baje p1 #Work"; see "5:00 PM"; see "High priority"; tap "Add a description"; typ "Ask about the price"; shot 05-add
+tap "Full screen"; see "Subtasks"; tap "Bold"; typ " today"; tap "Bullets"; shot 05b-full; tap "Add a subtask"; tap "Subtask"; typ "Find his number"; tap "Describe this subtask"; tap "Description of the subtask"; typ "Look in the old phone"; back; shot 05c-subtask
 tap "Add task"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
 # a task two minutes from now: the gold bar must count down to it
 T=$(date -u -d "+3 hours" +%H:%M); true
@@ -45,11 +46,15 @@ adb shell cmd statusbar expand-notifications; sleep 2; shot 07-notification; adb
 up; shot 08-myday-scrolled
 tap "Calendar"; see "Client meeting"; shot 09-days; tap "Month"; shot 10-month; tap "Week"; shot 11-week; tap "Day"; shot 12-day
 tap "Lists"; see "Inbox"; shot 13-lists; up; tap "Product launch"; see "To do"; shot 14-project; tap "Show as board"; shot 15-board; back
-tap "My Day"; see "in "; tap "Client meeting"; see "Place"; shot 16-task; back
+adb shell pm grant $P android.permission.READ_CALENDAR; tap "My Day"; tap "Client meeting"; see "Place"; shot 16-task; back
 tap "Focus"; see "Start focus"; shot 17-focus; tap "Start focus"; see "Pause"; shot 18-focus-on; tap "Pause"; see "Go on"; tap "Stop"
 tap "Clock"; sleep 1; shot 19-clock; tap "Full screen clock"; sleep 1; shot 20-desk; back
-tap "Counter"; tap "New counter"; typ "Istighfar"; tap "Create counter"; see "Istighfar"; tap "Istighfar"; for _ in 1 2 3 4 5; do adb shell input tap 360 700; done; see "5"; shot 21-counter; tap "Take back 1"; back; shot 22-counters
-tap "More"; see "Groceries"; shot 23-more; tap "Groceries"; see "Dairy and eggs"; tap "Milk, eggs"; typ "3 kg pyaz, dahi, sabun"; tap "Add to the list"; back; see "Pyaz"; tap "Pyaz"; see "in the cart"; shot 24-grocery; back
+tap "Counter"; tap "New counter"; tap "Name"; typ "Istighfar"; back; tap "Create counter"; see "Istighfar"; tap "Istighfar"; for _ in 1 2 3 4 5; do adb shell input tap 360 700; done; see "5"; shot 21-counter; tap "Take back 1"; back; shot 22-counters
+tap "More"; see "Groceries"; shot 23-more; tap "Groceries"; see "Dairy and eggs"; tap "Milk, eggs"; typ "3 kg pyaz rs 450, dahi rs 200, sabun"; tap "Add to the list"; back; see "Rs 650"; see "Pyaz"; tap "Pyaz"; see "in the cart"; see "Rs 450"; shot 24-grocery; tap "Change Dahi"; see "Price in Rs"; shot 24b-price; back; back
+tap "Notes and diary"; tap "New note"; sleep 1; tap "Title"; typ "Ideas"; tap "Checklist"; typ "Call the printer"; adb shell input keyevent ENTER; typ "Buy paper"; tap "Bold"; typ " now"; back; shot 24c-note; back; see "Ideas"; shot 24d-notes; tap "Diary"; see "How was your day"; tap "Good"; shot 24e-diary; back
+tap "Habits"; tap "New habit"; tap "Habit, such as"; typ "Morning walk"; back; shot 24f-habit; tap "Create habit"; see "Morning walk"; tap "Morning walk, Today"; see "1 of 1 done today"; shot 24g-habits; back
+tap "Daily review"; see "Tomorrow"; shot 24h-review; back; up; tap "Monthly report"; see "Tasks finished"; shot 24i-report; back
+tap "Lists"; up; up; tap "Start from a template"; shot 24j-templates; tap "Job interview"; see "Read about the company"; shot 24k-project; tap "More"
 tap "Themes and wallpapers"; see "Harbour theme"; sleep 1; shot 25-themes
 for n in Harbour Maple Coffee; do see "$n theme" && tap "$n theme"; tap "My Day"; sleep 1; shot "26-$n"; tap "Themes"; done
 up; for n in Strategy Horizon Valley Study Grove Summit; do dump; if ! grep -q "$n theme" shots/ui.xml; then adb shell input swipe 360 600 360 1100; sleep 1; fi; tap "$n theme"; tap "My Day"; sleep 1; shot "27-$n"; tap "Themes"; done
@@ -59,7 +64,7 @@ tap "Themes"; tap "Emerald theme"; tap "More"; tap "Claude"; see "API token"; sh
 tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; tap "Backup"; see "Daily copies"; back; tap "Settings"; see "Keep ringing"; back
 adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; see "Enter your PIN"; for d in 1 1 1 1; do tap "$d"; done; see "Wrong PIN"
 for d in 2 5 8 0; do tap "$d"; done; see "My Day"
-tap "Calendar"; tap "Day"; tap "Next day"; up; see "Ali ko call"
+tap "Calendar"; tap "Day"; tap "Next day"; up; see "Ali ko call"; tap "Ali ko call"; see "Ask about the price"; shot 29b-task; up; up; see "Find his number"; see "Photo or file"; shot 29c-subtasks; back
 tap "More"; tap "App lock"; tap "Turn off the lock"; tap "Turn off"; see "Set a PIN"
 
 # the reminder rings at 5 PM tomorrow

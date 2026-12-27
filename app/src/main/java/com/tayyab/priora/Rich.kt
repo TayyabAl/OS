@@ -57,7 +57,7 @@ data class Rich(val text: String = "", val st: List<Int> = List(text.length) { 0
         fun to(m: Int) { if ((m xor cur) and B != 0) o.append("**"); if ((m xor cur) and I != 0) o.append("*"); if ((m xor cur) and U != 0) o.append(if (m and U != 0) "<u>" else "</u>"); cur = m }
         // A space only keeps a style when both of its neighbours have it, so marks always touch letters.
         fun at(i: Int): Int { if (!text[i].isWhitespace()) return st[i]; var a = i; while (a >= 0 && text[a].isWhitespace() && text[a] != '\n') a--; var b = i; while (b < text.length && text[b].isWhitespace() && text[b] != '\n') b++
-            return if (a < 0 || b >= text.length || text[a] == '\n' || text[b] == '\n') 0 else st[i] and st[a] and st[b] }
+            return if (a < 0 || b >= text.length || text[a] == '\n' || text[b] == '\n') 0 else st[a] and st[b] }
         var i = 0; while (i < text.length) { if (i == 0 || text[i - 1] == '\n') { val k = MARKS.firstOrNull { text.startsWith(it, i) }; if (k != null) { o.append(MD[MARKS.indexOf(k)]); i += k.length; continue } }
             val c = text[i]; if (c == '\n') to(0) else to(at(i)); if (c == '*' || c == '\\') o.append('\\'); o.append(c); i++ }
         to(0); return o.toString() }
@@ -69,7 +69,9 @@ data class Rich(val text: String = "", val st: List<Int> = List(text.length) { 0
         fun of(md: String): Rich { val t = StringBuilder(); val s = ArrayList<Int>()
             md.split('\n').forEachIndexed { n, full -> if (n > 0) { t.append('\n'); s += 0 }; var line = full; val k = listOf(2, 1, 0).firstOrNull { line.startsWith(MD[it], true) }; if (k != null) { t.append(MARKS[k]); repeat(MARKS[k].length) { s += 0 }; line = line.substring(MD[k].length) }
                 var m = 0; var i = 0
-                fun later(tok: String, from: Int): Boolean { var j = line.indexOf(tok, from); while (j > 0 && line[j - 1] == '\\') j = line.indexOf(tok, j + 1); return j > from }
+                // A star after an odd number of backslashes is a real star, not a mark.
+                fun real(j: Int): Boolean { var k = j; while (k > 0 && line[k - 1] == '\\') k--; return (j - k) % 2 == 1 }
+                fun later(tok: String, from: Int): Boolean { var j = line.indexOf(tok, from); while (j > 0 && real(j)) j = line.indexOf(tok, j + 1); return j > from }
                 fun opens(e: Int) = e < line.length && !line[e].isWhitespace()
                 while (i < line.length) { val c = line[i]
                     if (c == '\\' && i + 1 < line.length && (line[i + 1] == '*' || line[i + 1] == '\\')) { t.append(line[i + 1]); s += m; i += 2 }
