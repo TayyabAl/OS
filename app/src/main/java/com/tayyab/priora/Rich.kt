@@ -106,7 +106,8 @@ data class Rich(val text: String = "", val st: List<Int> = List(text.length) { 0
     Column(m) {
         if (tools) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), Arrangement.spacedBy(4.dp)) {
             @Composable fun key(icon: String, label: String, on: Boolean, go: () -> Unit) = Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) pal.ac else pal.soft).clickable(role = Role.Button, onClick = go).semantics { selected = on }, Alignment.Center) { Ico(icon, 20.dp, if (on) pal.onAc else pal.ink, label = label) }
-            fun on(k: Int) = if (a < b) v.has(a, b, k) else mask and k != 0; val k = v.mark(a)
+            fun on(k: Int) = if (a < b) v.has(a, b, k) else mask and k != 0
+            val k = v.mark(a)
             key("bold", "Bold", on(Rich.B)) { style(Rich.B) }; key("italic", "Italic", on(Rich.I)) { style(Rich.I) }; key("underline", "Underline", on(Rich.U)) { style(Rich.U) }
             key("list", "Bullets", k == Rich.DOT) { list(Rich.DOT) }; key("list-checks", "Checklist", k == Rich.BOX || k == Rich.TICK) { list(Rich.BOX) } }
         BasicTextField(f, ::typed, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint }, textStyle = TextStyle(pal.ink, size, fontFamily = Geist, lineHeight = size * 1.45f), cursorBrush = SolidColor(pal.ink), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
