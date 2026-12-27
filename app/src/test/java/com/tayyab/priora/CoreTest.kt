@@ -54,7 +54,7 @@ class CoreTest {
     }
     @Test fun everyIconExists() {
         val src = java.io.File("src/main/java/com/tayyab/priora").listFiles()!!.filter { it.name != "Icons.kt" }.joinToString("\n") { it.readText() }
-        val used = Regex("\"([a-z]+(?:-[a-z0-9]+)+)\"").findAll(src).map { it.groupValues[1] }.filter { !it.startsWith("s-") && it !in listOf("priora-unread", "widget-next") }.toSet() +
+        val used = Regex("\"([a-z]+(?:-[a-z0-9]+)+)\"").findAll(src).map { it.groupValues[1] }.filter { !it.startsWith("s-") && it !in listOf("priora-unread", "widget-next", "full-path", "cover-image", "windows-1252") }.toSet() +
             Regex("(?:Ico|IcoBtn|line|Menu)\\(\"([a-z0-9-]+)\"").findAll(src).map { it.groupValues[1] }
         assertEquals(emptySet<String>(), used - Ic.names)
     }
@@ -85,7 +85,7 @@ class CoreTest {
         assertEquals(listOf(1, 1, 1, 1, 0), Rich("abcd", listOf(1, 1, 1, 0)).edit("abXcd", 1).st); val (q, n) = Rich("a\nb").marks(0, 3, Rich.BOX); assertEquals("☐ a\n☐ b", q.text); assertEquals(4, n); assertEquals("a\nb", q.marks(0, 7, "").first.text); assertEquals("Hi there", Rich.line("**Hi**\nthere"))
     }
     @Test fun booksAreRead() {
-        val f = java.io.File.createTempFile("b", ".epub"); java.util.zip.ZipOutputStream(f.outputStream()).use { z -> fun put(n: String, x: String) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(x.toByteArray()); z.closeEntry() }
+        val f = java.io.File.createTempFile("book", ".epub"); java.util.zip.ZipOutputStream(f.outputStream()).use { z -> fun put(n: String, x: String) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(x.toByteArray()); z.closeEntry() }
             put("META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"OPS/a.opf\" media-type=\"x\"/></rootfiles></container>")
             put("OPS/a.opf", "<package xmlns:dc='x'><metadata><dc:title>Good &amp; Kind</dc:title><dc:creator id='c'>A. Writer</dc:creator><meta name='cover' content='pic'/></metadata><manifest><item id=\"pic\" href=\"img/c%20v.jpg\"/><item href='t/2.xhtml' id='two'/><item id='one' href='t/1.xhtml'/></manifest><spine><itemref idref='one'/><itemref idref=\"two\"/></spine></package>")
             put("OPS/t/1.xhtml", "<?xml version='1.0'?><html><head><title>No</title><style>p{}</style></head><body><h1>Chapter\n One</h1><p>He said <i>hello</i>, <b>twice</b>.<br/>Then&nbsp;left&#8230;</p><ul><li>first</li></ul><img src='../img/c%20v.jpg' alt=''/><!-- <p>no</p> --></body></html>"); put("OPS/t/2.xhtml", "<body><p>یہ اردو ہے</p></body>") }
