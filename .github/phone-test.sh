@@ -74,5 +74,10 @@ adb shell cmd statusbar expand-notifications; sleep 2; shot 9-alarm
 grep -q "android.title" shots/ring.txt
 
 adb logcat -d > shots/logcat.txt
-if grep -E "FATAL EXCEPTION|E LifeOS|Uncaught" shots/logcat.txt; then echo "Errors found"; exit 1; fi
+echo "App uid: $(adb shell pm list packages -U $P)"
+grep "Uncaught remote exception" shots/logcat.txt | grep -o "UID [0-9]*" | sort | uniq -c || true
+U=$(adb shell pm list packages -U $P | tr -d '\r' | sed 's/.*uid://')
+for u in $(grep "Uncaught remote exception" shots/logcat.txt | grep -o "UID [0-9]*" | cut -d' ' -f2 | sort -u); do echo "Uid $u is $(adb shell pm list packages --uid $u | tr '\r\n' '  ')"; done
+# errors of this app only: a crash, its own log, a page error, or a system call it made that failed
+if grep -E "FATAL EXCEPTION|E LifeOS|chromium.*Uncaught|Uncaught remote exception.*UID $U\." shots/logcat.txt; then echo "Errors found"; exit 1; fi
 echo "Phone test passed"
