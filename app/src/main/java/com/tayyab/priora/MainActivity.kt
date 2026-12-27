@@ -46,7 +46,7 @@ data class Place(val name: String, val id: String = "")
 
 /** Where the user is. The first place is a tab, the others lie on top of it. */
 class Nav {
-    val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("List"); var focusTab by mutableStateOf("Focus"); var notesTab by mutableStateOf("Notes"); var draft by mutableStateOf<Draft?>(null)
+    val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("List"); var focusTab by mutableStateOf("Focus"); var notesTab by mutableStateOf("Notes"); var book by mutableStateOf(""); var draft by mutableStateOf<Draft?>(null)
     val here get() = stack.last(); val root get() = stack.first().name
     fun go(n: String, id: String = "") { if (here != Place(n, id)) stack += Place(n, id) }
     fun tab(n: String) { stack.clear(); stack += Place(n) }
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable fun Main(nav: Nav) {
     BackHandler(nav.stack.size > 1 || nav.root != "home") { nav.back() }
-    val sys = WindowInsets.systemBars.asPaddingValues(); val here = nav.here.name; val bar = here !in listOf("task", "desk", "note"); val wall = here in Walls
+    val sys = WindowInsets.systemBars.asPaddingValues(); val here = nav.here.name; val bar = here !in listOf("task", "desk", "note", "draw"); val wall = here in Walls
     val add = here in listOf("home", "list", "label", "project"); val low = sys.calculateBottomPadding()
     var barH by remember { mutableStateOf(0.dp) }; val den = LocalDensity.current
     val pad = PaddingValues(top = sys.calculateTopPadding(), bottom = if (bar) barH + 16.dp else low + 24.dp)
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
         if (wall) Box(Modifier.fillMaxSize().padding(bottom = if (here == "desk") 0.dp else tabH() + low).wall(LocalTheme.current))
         AnimatedContent(nav.here, transitionSpec = { fadeIn(tween(170, 70)) togetherWith fadeOut(tween(70)) }, label = "place") { p -> val w = p.name in Walls; CompositionLocalProvider(LocalCard provides w) { Box(Modifier.fillMaxSize().background(if (w) Color.Transparent else pal.bg)) { when (p.name) {
             "home" -> Home(nav, pad); "calendar" -> Calendar(nav, pad); "projects" -> Projects(nav, pad); "grocery" -> Groceries(nav, pad); "claude" -> ClaudeView(nav, pad); "me" -> Me(nav, pad); "themes" -> ThemesView(nav, pad); "filter" -> Search(nav, pad, Store.db.filters.firstOrNull { it.name == p.id }); "search" -> Search(nav, pad)
-            "focus" -> FocusView(nav, pad); "more" -> More(nav, pad); "desk" -> Desk(nav); "counter" -> CounterPage(p.id, nav, pad); "security" -> Security(nav, pad); "backup" -> Backup(nav, pad); "habits" -> HabitsPage(nav, pad); "notes" -> NotesPage(nav, pad); "note" -> NotePage(p.id, nav, pad); "review" -> ReviewPage(nav, pad); "report" -> ReportPage(nav, pad)
+            "focus" -> FocusView(nav, pad); "more" -> More(nav, pad); "desk" -> Desk(nav); "counter" -> CounterPage(p.id, nav, pad); "security" -> Security(nav, pad); "backup" -> Backup(nav, pad); "habits" -> HabitsPage(nav, pad); "notes" -> NotesPage(nav, pad); "note" -> NotePage(p.id, nav, pad); "draw" -> DrawPage(p.id, nav, pad); "review" -> ReviewPage(nav, pad); "report" -> ReportPage(nav, pad)
             "list" -> SmartList(p.id, nav, pad); "label" -> LabelList(p.id, nav, pad); "project" -> ProjectView(p.id, nav, pad); "task" -> TaskView(p.id, nav, pad) } } } }
         // Lists scroll behind the clock without showing through it.
         if (!wall) Box(Modifier.fillMaxWidth().height(sys.calculateTopPadding()).background(pal.bg))

@@ -61,6 +61,7 @@ object Store {
             Log.e("Priora", "Saved tasks could not be read", e); runCatching { file.baseFile.copyTo(File(app.filesDir, "priora-unread.json"), true) }
         }
         Lock.open(); token = runCatching { prefs.getString("token", null)?.let(::unlock) }.getOrNull()
+        db.memos.filter { it.trash > 0 && it.trash < System.currentTimeMillis() - 30 * 86_400_000L }.let { old -> if (old.isNotEmpty()) edit { d -> d.copy(memos = d.memos - old.toSet()) } }
         daily(); disk.execute { runCatching { Att.tidy() } }; Alarms.channel(app); Alarms.plan(); if (connected) background(true)
     }
 
@@ -172,7 +173,7 @@ object Store {
         val have = db.tasks.map { it.id }.toSet(); val hp = db.projects.map { it.id }.toSet(); val hs = db.sections.map { it.id }.toSet()
         val part = Db(b.tasks.filter { it.id !in have }, b.projects.filter { it.id !in hp }, b.sections.filter { it.id !in hs })
         edit(Sync.everything(part)) { d -> d.copy(tasks = d.tasks + part.tasks, projects = d.projects + part.projects, sections = d.sections + part.sections,
-            name = d.name.ifEmpty { b.name }, counters = d.counters + b.counters.filter { x -> d.counters.none { it.id == x.id } }, focused = b.focused + d.focused, habits = d.habits + b.habits.filter { x -> d.habits.none { it.id == x.id } }, memos = d.memos + b.memos.filter { x -> d.memos.none { it.id == x.id || x.day.isNotEmpty() && it.day == x.day } }, filters = d.filters + b.filters.filter { x -> d.filters.none { it.name == x.name } }) }
+            name = d.name.ifEmpty { b.name }, counters = d.counters + b.counters.filter { x -> d.counters.none { it.id == x.id } }, focused = b.focused + d.focused, habits = d.habits + b.habits.filter { x -> d.habits.none { it.id == x.id } }, memos = d.memos + b.memos.filter { x -> d.memos.none { it.id == x.id || x.day.isNotEmpty() && it.day == x.day } }, books = d.books + b.books.filter { x -> d.books.none { it.id == x.id } }, filters = d.filters + b.filters.filter { x -> d.filters.none { it.name == x.name } }) }
         return true
     }
 

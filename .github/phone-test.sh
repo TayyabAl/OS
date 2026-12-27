@@ -51,10 +51,12 @@ tap "Focus"; see "Start focus"; shot 17-focus; tap "Start focus"; see "Pause"; s
 tap "Clock"; sleep 1; shot 19-clock; tap "Full screen clock"; sleep 1; shot 20-desk; back
 tap "Counter"; tap "New counter"; tap "Name"; typ "Istighfar"; back; tap "Create counter"; see "Istighfar"; tap "Istighfar"; for _ in 1 2 3 4 5; do adb shell input tap 360 700; done; see "5"; shot 21-counter; tap "Take back 1"; back; shot 22-counters
 tap "More"; see "Groceries"; shot 23-more; tap "Groceries"; see "Dairy and eggs"; tap "Milk, 2 kg"; typ "3 kg pyaz rs 450, dahi rs 200, sabun"; tap "Add to the list"; back; see "Rs 650"; see "Pyaz"; tap "Pyaz"; see "in the cart"; see "Rs 450"; shot 24-grocery; tap "Change Dahi"; see "Price in Rs"; shot 24b-price; back; back
-tap "Notes and diary"; tap "New note"; sleep 1; tap "Title"; typ "Ideas"; tap "Checklist"; typ "Call the printer"; adb shell input keyevent ENTER; typ "Buy paper"; tap "Bold"; typ " now"; back; shot 24c-note; back; see "Ideas"; shot 24d-notes; tap "Diary"; see "How was your day"; tap "Good"; shot 24e-diary; back; see "Habits"
-tap "Habits"; tap "New habit"; tap "Habit, such as"; typ "Morning walk"; back; shot 24f-habit; tap "Create habit"; see "Morning walk"; tap "Morning walk, Today"; see "1 of 1 done today"; shot 24g-habits; back
-tap "Daily review"; see "Tomorrow"; shot 24h-review; back; up; tap "Monthly report"; see "Tasks finished"; shot 24i-report; back
-tap "Lists"; up; up; tap "Start from a template"; shot 24j-templates; tap "Job interview"; see "Read about the company"; shot 24k-project; tap "More"
+tap "Notes and diary"; tap "New notebook"; tap "Notebook name"; typ "Work"; back; tap "Create notebook"; see "Work"; tap "New page"; see "Meeting"; shot 24c-templates; tap "Meeting"; see "Decided"; shot 24d-page
+tap "Write here"; tap "Highlight"; typ "Client said yes"; tap "Heading"; back; shot 24e-page2; tap "Add to the page"; tap "Drawing or handwriting"; adb shell input swipe 150 500 500 800 400; adb shell input swipe 500 500 150 800 400; shot 24f-draw; tap "Done"; see "Meeting"; up; up; shot 24g-page3; back
+see "Meeting"; shot 24h-notes; tap "Diary"; see "Tap to write"; tap "Good"; shot 24i-diary; tap "Tap to write"; tap "What happened today?"; typ "A calm and useful day"; back; shot 24j-diarypage; back; see "A calm and useful day"; back; see "Habits"
+tap "Habits"; tap "New habit"; tap "Habit, such as"; typ "Morning walk"; back; shot 25a-habit; tap "Create habit"; see "Morning walk"; tap "Morning walk, Today"; see "1 of 1 done today"; shot 25b-habits; back
+tap "Daily review"; see "Tomorrow"; shot 25c-review; back; up; tap "Monthly report"; see "Tasks finished"; shot 25d-report; back
+tap "Lists"; up; up; tap "Start from a template"; shot 25e-templates; tap "Job interview"; see "Read about the company"; shot 25f-project; tap "More"
 tap "Themes and wallpapers"; see "Harbour theme"; sleep 1; shot 25-themes
 for n in Harbour Maple Coffee; do see "$n theme" && tap "$n theme"; tap "My Day"; sleep 1; shot "26-$n"; tap "Themes"; done
 up; for n in Strategy Horizon Valley Study Grove Summit; do dump; if ! grep -q "$n theme" shots/ui.xml; then adb shell input swipe 360 600 360 1100; sleep 1; fi; tap "$n theme"; tap "My Day"; sleep 1; shot "27-$n"; tap "Themes"; done

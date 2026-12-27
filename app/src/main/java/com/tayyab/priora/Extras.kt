@@ -45,11 +45,12 @@ object Att {
         val ext = name.substringAfterLast('.', "").lowercase().filter(Char::isLetterOrDigit).take(8).ifEmpty { MimeTypeMap.getSingleton().getExtensionFromMimeType(c.contentResolver.getType(u)) ?: "bin" }; val s = fresh(ext); val f = File(dir, s)
         val ok = runCatching { c.contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { o -> val b = ByteArray(65536); var n = 0L; while (true) { val r = i.read(b); if (r < 0) break; n += r; require(n <= MAX); o.write(b, 0, r) } } } }.isSuccess
         if (!ok) { f.delete(); return null }; return s + "|" + name.replace('|', ' ') }
+    fun picture(s: String, side: Int): ImageBitmap? = runCatching { val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(file(s).path, o); o.inJustDecodeBounds = false; o.inSampleSize = maxOf(1, minOf(o.outWidth, o.outHeight) / side); BitmapFactory.decodeFile(file(s).path, o)?.asImageBitmap() }.getOrNull()
     fun open(c: Context, s: String) { val f = file(s); val t = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension) ?: "*/*"
         try { c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri(c, f), t).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (e: ActivityNotFoundException) { Store.toast = Store.Toast("No app on this phone opens this file") } }
     fun isPicture(s: String) = file(s).extension in listOf("jpg", "jpeg", "png", "webp", "gif", "heic")
     /** Remove files no task has any more. A day of grace keeps Undo working. */
-    fun tidy() { val used = Store.db.tasks.flatMap { it.files }.map { it.substringBefore('|') }.toSet(); val old = System.currentTimeMillis() - 86_400_000L; dir.listFiles()?.forEach { if (it.name !in used && it.lastModified() < old) it.delete() } }
+    fun tidy() { val used = (Store.db.tasks.flatMap { it.files } + Store.db.memos.flatMap { it.files }).map { it.substringBefore('|') }.toSet(); val old = System.currentTimeMillis() - 86_400_000L; dir.listFiles()?.forEach { if (it.name !in used && it.lastModified() < old) it.delete() } }
 }
 
 @Composable fun Files(l: List<String>, set: (List<String>) -> Unit, m: Modifier = Modifier) { val c = LocalContext.current; val sc = rememberCoroutineScope(); val now by rememberUpdatedState(l); val put by rememberUpdatedState(set); var shot by rememberSaveable { mutableStateOf("") }
