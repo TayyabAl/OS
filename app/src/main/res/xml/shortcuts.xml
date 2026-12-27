@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="add" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/add">
+        <intent android:action="shortcut.add" android:targetPackage="com.tayyab.lifeos" android:targetClass="com.tayyab.lifeos.MainActivity">
+            <extra android:name="go" android:value="add" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="money" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/s_money">
+        <intent android:action="shortcut.money" android:targetPackage="com.tayyab.lifeos" android:targetClass="com.tayyab.lifeos.MainActivity">
+            <extra android:name="go" android:value="go:money" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="calendar" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/s_cal">
+        <intent android:action="shortcut.calendar" android:targetPackage="com.tayyab.lifeos" android:targetClass="com.tayyab.lifeos.MainActivity">
+            <extra android:name="go" android:value="go:cal" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Life OS</string>
+    <string name="channel">Reminders</string>
+    <string name="widget_name">Today</string>
+    <string name="widget_about">Money left, what needs you, and what comes next</string>
+    <string name="widget_empty">Open the app to begin</string>
+    <string name="add">Add</string>
+    <string name="unlock">Tap to unlock</string>
+    <string name="unlock_sub">Confirm it is you</string>
+    <string name="not_allowed">Not allowed. Open App info, then the three dots, then Allow restricted settings, and try again.</string>
+    <string name="no_lock">Set a fingerprint or screen lock on your phone first</string>
+    <string name="no_speech">Voice typing is not available on this phone</string>
+    <string name="no_app">No app on this phone can open that</string>
+    <string name="s_money">Money</string>
+    <string name="s_cal">Calendar</string>
+</resources>

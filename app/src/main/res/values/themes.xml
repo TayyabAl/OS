@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="screen">#FFFFFF</color>
+    <color name="text">#1A1B1F</color>
+    <color name="quiet">#666973</color>
+    <color name="blue">#2457C5</color>
+    <style name="LifeOS" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/screen</item>
+        <item name="android:colorAccent">@color/blue</item>
+    </style>
+</resources>
