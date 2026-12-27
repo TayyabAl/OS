@@ -1,0 +1,62 @@
+package com.tayyab.priora
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+
+/** Ask for notifications, or open the phone's settings when Android no longer asks. */
+@Composable fun rememberNotify(then: () -> Unit = {}): () -> Unit {
+    val c = LocalContext.current; val l = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> resumes++; if (ok) Alarms.plan() else runCatching { c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) }; then() }
+    return { if (Build.VERSION.SDK_INT >= 33 && !Alarms.allowed(c)) l.launch(Manifest.permission.POST_NOTIFICATIONS) else then() }
+}
+
+@Composable fun Me(nav: Nav, pad: PaddingValues) {
+    val db = Store.db; val c = LocalContext.current; val now = LocalDate.now(); var name by remember { mutableStateOf(db.name) }
+    val done = db.tasks.filter { it.done && it.parent == null }.groupingBy { dayOf(it.doneAt) }.eachCount()
+    var streak = 0; run { var d = if ((done[now] ?: 0) >= db.goal) now else now.minusDays(1); while ((done[d] ?: 0) >= db.goal) { streak++; d = d.minusDays(1) } }
+    val out = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> if (u != null) Store.toast = Store.Toast(if (runCatching { c.contentResolver.openOutputStream(u)!!.use { it.write(db.json(true).toString(1).toByteArray()) } }.isSuccess) "Backup saved" else "The backup could not be saved") }
+    val inn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) Store.toast = Store.Toast(if (runCatching { Store.restore(c.contentResolver.openInputStream(u)!!.use { it.readBytes().decodeToString() }) }.getOrDefault(false)) "Backup restored" else "This file is not a Priora backup") }
+    val cal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) Store.edit { it.copy(phoneCal = true) } else runCatching { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${c.packageName}"))) } }
+    val notify = rememberNotify(); val ok = remember(resumes) { Alarms.allowed(c) }
+    Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).verticalScroll(rememberScrollState()).imePadding()) {
+        Top("You", nav)
+        val n = done[now] ?: 0
+        Txt("$n of ${db.goal} done today", 28.sp, FontWeight.SemiBold, m = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp)); Txt(if (streak > 0) "${plural(streak, "day")} in a row at your goal" else "Reach your goal today to start a streak", 15.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        val days = (6L downTo 0L).map { now.minusDays(it) }; val max = maxOf(db.goal, days.maxOf { done[it] ?: 0 }, 1)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(8.dp)) { days.forEach { d -> val v = done[d] ?: 0; Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.height(110.dp).fillMaxWidth(), Alignment.BottomCenter) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Txt(if (v > 0) "$v" else "", 14.sp, FontWeight.Medium); Box(Modifier.padding(top = 4.dp).fillMaxWidth().height((80 * v / max).dp.coerceAtLeast(4.dp)).background(if (v >= db.goal) Colors["green"]!! else if (v > 0) Colors["sky_blue"]!! else pal.line, RoundedCornerShape(6.dp))) } }
+            Txt(fmt(d, "EEE"), 13.sp, c = pal.mut, m = Modifier.padding(top = 6.dp)) } } }
+        @Composable fun row(title: String, sub: String?, click: (() -> Unit)? = null, right: @Composable () -> Unit = {}) = Row(Modifier.fillMaxWidth().then(if (click != null) Modifier.clickable(onClick = click) else Modifier).heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Txt(title, 16.sp); if (sub != null) Txt(sub, 13.sp, c = pal.mut) }; right() }
+        @Composable fun sw(v: Boolean, f: (Boolean) -> Unit) = Switch(v, f, colors = SwitchDefaults.colors(checkedTrackColor = pal.ink, checkedThumbColor = pal.onInk, uncheckedTrackColor = pal.soft, uncheckedBorderColor = pal.mut, uncheckedThumbColor = pal.mut))
+        row("Daily goal", "Tasks you want to finish each day") { Row(verticalAlignment = Alignment.CenterVertically) { Lnk("−") { Store.edit { it.copy(goal = maxOf(1, it.goal - 1)) } }; Txt("${db.goal}", 17.sp, FontWeight.SemiBold); Lnk("+") { Store.edit { it.copy(goal = minOf(50, it.goal + 1)) } } } }
+        row("Completed tasks", null, { nav.go("list", "done") }) { Ico("chevron-right", 18.dp, pal.mut) }
+        Rule(Modifier.padding(top = 8.dp)); Head("Reminders")
+        if (!ok) row("Notifications are off", "Reminders can't ring until you allow them") { Btn2("Allow", on = notify) }
+        row("Task reminders", "Ring at the time of a task") { sw(db.reminders) { v -> Store.edit { it.copy(reminders = v) }; if (v) notify() } }
+        row("Morning plan", "What is due today, at 8:00 AM") { sw(db.morning) { v -> Store.edit { it.copy(morning = v) }; if (v) notify() } }
+        row("Phone calendar", "Show Google and other calendars here") { sw(db.phoneCal && PhoneCalendar.allowed(c)) { v -> if (v) cal.launch(Manifest.permission.READ_CALENDAR) else Store.edit { it.copy(phoneCal = false) } } }
+        Rule(Modifier.padding(top = 8.dp)); Head("Your name"); Field(name, { v -> name = v; Store.edit { it.copy(name = v.trim()) } }, "Name", Modifier.padding(horizontal = 20.dp))
+        Head("Backup", m = Modifier.padding(top = 8.dp)); Txt(if (Store.connected) "Open tasks are also in your Todoist account." else "Your tasks are only on this phone. Keep a backup, or connect Todoist.", 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp))
+        Row(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) { Btn2("Save backup", Modifier.weight(1f), "download") { out.launch("Priora backup $now.json") }; Btn2("Restore", Modifier.weight(1f), "upload") { inn.launch(arrayOf("application/json", "text/*", "application/octet-stream")) } }
+        Txt("Priora 1.0. Prepared by Tayyab Shoukat. Works with Todoist but is not made by Todoist or Anthropic.", 13.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)); Spacer(Modifier.height(pad.calculateBottomPadding()))
+    }
+}

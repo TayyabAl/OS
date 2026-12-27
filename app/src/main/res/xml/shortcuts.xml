@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new" android:enabled="true" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/new_task">
+        <intent android:action="com.tayyab.priora.NEW" android:targetPackage="com.tayyab.priora" android:targetClass="com.tayyab.priora.MainActivity"/>
+    </shortcut>
+</shortcuts>

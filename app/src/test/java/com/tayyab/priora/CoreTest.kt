@@ -1,0 +1,73 @@
+package com.tayyab.priora
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+class CoreTest {
+    private val sun = LocalDate.of(2026, 12, 27) // a Sunday
+    private fun p(s: String) = Parse.line(s, sun, LocalTime.of(14, 0), listOf("Work", "House move"))
+
+    @Test fun english() {
+        val a = p("Call Ali tomorrow 5pm p1 #Work @phone")
+        assertEquals("Call Ali", a.title); assertEquals(sun.plusDays(1), a.due); assertEquals(LocalTime.of(17, 0), a.time)
+        assertEquals(1, a.p); assertEquals("Work", a.project); assertEquals(listOf("phone"), a.labels)
+        assertEquals("House move", p("Boxes #house move friday").project)
+        assertEquals(LocalDate.of(2027, 1, 1), p("Boxes friday").due)
+        assertEquals(LocalDate.of(2027, 1, 5), p("Pay rent 5 jan").due); assertEquals(LocalDate.of(2027, 1, 5), p("Pay rent Jan 5").due)
+        assertEquals(LocalTime.of(9, 30), p("Standup 9:30 am").time); assertEquals(sun.plusDays(1), p("Standup 9:30 am").due); assertEquals(sun, p("Standup 21:15").due)
+        assertEquals(sun.plusDays(3), p("Report in 3 days").due)
+    }
+    @Test fun romanUrdu() {
+        val a = p("Ali ko call kal 5 baje p2"); assertEquals("Ali ko call", a.title); assertEquals(sun.plusDays(1), a.due); assertEquals(LocalTime.of(17, 0), a.time); assertEquals(2, a.p)
+        assertEquals(LocalTime.of(9, 0), p("Meeting subah 9 baje").time); assertEquals(LocalTime.of(21, 0), p("Dawai raat 9 baje").time)
+        assertEquals(sun.plusDays(2), p("Bill parso").due); assertEquals("every day", p("Walk har roz").rep)
+    }
+    @Test fun wordsThatAreNotDates() {
+        for (s in listOf("May need new tyres", "Sun cream", "Second draft", "Read chapter 5", "Kalimat list", "Order 12 chairs", "p5 pencils", "Sat in traffic"))
+            p(s).let { assertEquals(s, it.title); assertNull(s, it.due) }
+    }
+    @Test fun repeats() {
+        assertEquals("every monday, thursday", p("Gym every mon and thu 7am").rep); assertEquals(sun.plusDays(1), p("Gym every mon and thu 7am").due)
+        assertEquals("every 2 weeks", p("Water plants every 2 weeks").rep); assertEquals(sun, p("Water plants every 2 weeks").due)
+        fun n(r: String, d: String, today: LocalDate = LocalDate.parse(d)) = Parse.next(r, LocalDate.parse(d), today).toString()
+        assertEquals("2027-02-28", n("every month", "2027-01-31")); assertEquals("2027-01-04", n("every weekday", "2027-01-01"))
+        assertEquals("2026-12-28", n("every day at 17:00", "2026-12-20", sun)); assertEquals("2027-01-15", n("every 15th", "2026-12-15", sun))
+        assertNull(Parse.next("every 3rd friday", sun, sun)); assertTrue(Parse.knows("every monday, thursday"))
+        val m = Parse.dates(Task("a", "x", due = "2027-01-31", rep = "every month"), LocalDate.of(2027, 1, 1), LocalDate.of(2027, 4, 30))
+        assertEquals("[2027-01-31, 2027-02-28, 2027-03-31, 2027-04-30]", m.toString())
+    }
+    @Test fun savedAndReadBack() {
+        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, queue = listOf("{}"))
+        assertEquals(d, dbOf(JSONObject(d.json().toString())))
+    }
+    @Test fun todoist() {
+        val local = Db(listOf(Task("t1", "Old", proj = "p1", day = "2026-12-27", dur = 60)), listOf(Project("p1", "New one")))
+        val q = Sync.everything(local); assertEquals(2, q.size)
+        val later = Sync.cmd("item_update", JSONObject().put("id", "t1").put("content", "Newer"))
+        val status = JSONObject(); q.forEach { status.put(JSONObject(it).getString("uuid"), "ok") }
+        val r = JSONObject().put("sync_token", "S1").put("full_sync", true).put("sync_status", status).put("temp_id_mapping", JSONObject().put("t1", "RT1").put("p1", "RP1"))
+            .put("projects", JSONArray().put(JSONObject().put("id", "IN").put("name", "Inbox").put("inbox_project", true)).put(JSONObject().put("id", "RP1").put("name", "New one").put("color", "red")))
+            .put("items", JSONArray()
+                .put(JSONObject().put("id", "RT1").put("content", "Old").put("project_id", "RP1").put("priority", 4))
+                .put(JSONObject().put("id", "R2").put("content", "From Claude").put("project_id", "IN").put("priority", 1).put("labels", JSONArray()).put("due", JSONObject().put("date", "2026-12-28T17:00:00").put("string", "every day at 17:00").put("is_recurring", true)))
+                .put(JSONObject().put("id", "R3").put("content", "Fixed zone").put("project_id", "IN").put("due", JSONObject().put("date", "2026-12-28T12:00:00Z").put("is_recurring", false))))
+        val a = Sync.apply(local.copy(queue = q + later), r, q)
+        assertTrue(a.problems.isEmpty()); assertEquals(1, a.db.queue.size); assertTrue(a.db.queue[0].contains("\"RT1\"")); assertEquals("S1", a.db.syncToken)
+        val t = a.db.tasks.associateBy { it.id }
+        assertEquals("RP1", t["RT1"]!!.proj); assertEquals(4, t["RT1"]!!.p) // a change is waiting, so Todoist's older copy must not win
+        assertEquals(60, t["RT1"]!!.dur); assertNull(t["R2"]!!.proj); assertEquals("17:00", t["R2"]!!.time); assertEquals("every day at 17:00", t["R2"]!!.rep); assertEquals(4, t["R2"]!!.p)
+        assertEquals("17:00", Sync.task(r.getJSONArray("items").getJSONObject(2), null, "IN", ZoneId.of("Asia/Karachi")).time)
+        val gone = Sync.apply(a.db, JSONObject("""{"sync_token":"S2","full_sync":false,"items":[{"id":"R2","is_deleted":true,"content":""}]}"""), emptyList())
+        assertFalse(gone.db.tasks.any { it.id == "R2" }); assertTrue(gone.db.tasks.any { it.id == "R3" })
+        val bad = Sync.apply(local.copy(queue = q), JSONObject().put("sync_token", "S1").put("full_sync", true).put("sync_status", JSONObject().put(JSONObject(q[0]).getString("uuid"), JSONObject().put("error", "Limit")).put(JSONObject(q[1]).getString("uuid"), JSONObject().put("error", "No project"))), q)
+        assertEquals(2, bad.problems.size); assertEquals("nothing on the phone is lost", 1, bad.db.tasks.size)
+        val due = JSONObject(JSONObject(Sync.changes(Task("a", "x"), Task("a", "x", due = "2027-01-02", time = "17:00", rep = "every day at 9:00"), "IN")[0]).getJSONObject("args").getJSONObject("due").toString())
+        assertEquals("every day at 17:00", due.getString("string")); assertEquals("2027-01-02T17:00:00", due.getString("date"))
+        assertTrue(Sync.changes(Task("a", "x", proj = "P"), Task("a", "x"), "IN")[0].contains("\"project_id\":\"IN\""))
+    }
+}

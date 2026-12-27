@@ -1,0 +1,118 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+package com.tayyab.priora
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+
+class Smart(val id: String, val name: String, val icon: String, val color: Color)
+val Smarts = listOf(Smart("inbox", "Inbox", "inbox", Color(0xFF3569F0)), Smart("upcoming", "Upcoming", "calendar-days", Color(0xFF8E6BFF)), Smart("important", "Important", "flag", Prio[0]), Smart("all", "All tasks", "layers", Color(0xFF12A5A0)), Smart("done", "Completed", "circle-check", Color(0xFF22A565)))
+
+fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.done && it.parent == null }; return when (id) {
+    "inbox" -> o.filter { it.proj == null }; "upcoming" -> o.filter { it.due != null }; "important" -> o.filter { it.p == 1 }
+    "done" -> Store.db.tasks.filter { it.done && it.parent == null }.sortedByDescending { it.doneAt }; else -> o } }
+
+@Composable fun Projects(nav: Nav, pad: PaddingValues) {
+    val db = Store.db; var new by remember { mutableStateOf(false) }; if (new) EditProject(null, { new = false }) { nav.go("project", it) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+        item { Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Projects", 26.sp, FontWeight.SemiBold, m = Modifier.weight(1f)); IcoBtn("search", "Search") { nav.go("search") } } }
+        items(Smarts) { s -> val n = if (s.id == "done") 0 else smartTasks(s.id).size
+            Row(Modifier.fillMaxWidth().clickable { nav.go("list", s.id) }.heightIn(min = 52.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico(s.icon, 22.dp, s.color); Txt(s.name, 16.sp, m = Modifier.weight(1f)); if (n > 0) Txt("$n", 15.sp, c = pal.mut) } }
+        item { Head("Your projects") { IcoBtn("plus", "New project") { new = true } } }
+        if (db.projects.isEmpty()) item { Empty("No projects yet", "A project holds the tasks for one goal, such as a job search or a house move."); Btn2("New project", Modifier.padding(horizontal = 20.dp), "plus") { new = true } }
+        items(db.projects, { it.id }) { p -> val all = db.tasks.filter { it.proj == p.id && it.parent == null && !it.hist }; val d = all.count { it.done }; val left = all.size - d; val late = all.count { !it.done && it.date != null && it.date!! < LocalDate.now() }
+            Row(Modifier.animateItem().fillMaxWidth().clickable { nav.go("project", p.id) }.padding(horizontal = 20.dp, vertical = 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).background(colorOf(p.color), RoundedCornerShape(11.dp)), Alignment.Center) { Txt(p.name.take(1).uppercase(), 18.sp, FontWeight.SemiBold, onColor(colorOf(p.color))) }
+                Column(Modifier.weight(1f)) { Txt(p.name, 16.sp, FontWeight.Medium, max = 1); Txt((if (all.isEmpty()) "No tasks yet" else if (left == 0) "All done" else plural(left, "task") + " left") + if (late > 0) ", $late overdue" else "", 13.sp, c = pal.mut)
+                    if (all.isNotEmpty()) Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(5.dp).background(pal.line, RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxWidth(d / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(3.dp))) } }
+            } }
+        val labels = db.tasks.filter { !it.done }.flatMap { it.labels }.groupingBy { it }.eachCount().toSortedMap()
+        if (labels.isNotEmpty()) item { Head("Labels"); FlowRow(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { labels.forEach { (l, n) -> Chip("$l  $n", icon = "tag") { nav.go("label", l) } } } }
+    }
+}
+
+@Composable fun Top(title: String, nav: Nav, right: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { IcoBtn("arrow-left", "Back") { nav.back() }; Txt(title, 20.sp, FontWeight.SemiBold, m = Modifier.weight(1f).padding(start = 4.dp), max = 1); right() }
+
+@Composable fun Menu(icon: String, label: String, items: List<Pair<String, () -> Unit>>) { var open by remember { mutableStateOf(false) }
+    Box { IcoBtn(icon, label) { open = true }; DropdownMenu(open, { open = false }, containerColor = pal.sheet) { items.forEach { (s, f) -> DropdownMenuItem({ Text(s, fontSize = 16.sp) }, { open = false; f() }) } } } }
+
+@Composable fun SmartList(id: String, nav: Nav, pad: PaddingValues) {
+    val s = Smarts.first { it.id == id }; var sort by remember { mutableStateOf("Smart") }; val l = smartTasks(id)
+    Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
+        Top(s.name, nav) { if (id != "done" && id != "upcoming") Menu("arrow-up-down", "Sort", listOf("Smart", "Priority", "Name", "Newest").map { it to { sort = it } }) }
+        LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
+            if (l.isEmpty()) item { Empty(if (id == "inbox") "Inbox is clear" else if (id == "done") "Nothing completed yet" else "Nothing here", when (id) { "inbox" -> "Tasks without a project wait here."; "important" -> "Tasks with priority 1 show up here."; "done" -> "Tasks you finish are kept here."; else -> "Tap + to add a task." }) }
+            when (id) {
+                "upcoming" -> l.sortedWith(smart).groupBy { if (it.date!! < LocalDate.now()) LocalDate.MIN else it.date!! }.forEach { (d, x) -> item("h$d") { Head(if (d == LocalDate.MIN) "Overdue" else dayName(d) + if (dayName(d).any(Char::isDigit)) "" else ", ${fmt(d, "d MMM")}", x.size) }; tasks("u", x, nav, d == LocalDate.MIN) }
+                "done" -> l.take(300).groupBy { dayOf(it.doneAt) }.forEach { (d, x) -> item("h$d") { Head(dayName(d), x.size) }; tasks("c", x, nav, false) }
+                else -> tasks("s", l.sortedWith(sorter(sort)), nav, showProject = id != "inbox")
+            }
+        }
+    }
+}
+
+@Composable fun LabelList(l: String, nav: Nav, pad: PaddingValues) = Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) { Top("@$l", nav); LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { tasks("l", Store.db.tasks.filter { !it.done && l in it.labels }.sortedWith(smart), nav) } }
+
+@Composable fun ProjectView(id: String, nav: Nav, pad: PaddingValues) {
+    val p = Store.project(id); if (p == null) { LaunchedEffect(id) { nav.back() }; return }
+    val db = Store.db; val all = db.tasks.filter { it.proj == id && it.parent == null && !it.hist }; val open = all.filter { !it.done }.sortedWith(sorter(p.sort)); val done = all.filter { it.done }.sortedByDescending { it.doneAt }
+    val secs = db.sections.filter { it.proj == id }.sortedBy { it.order }; var edit by remember { mutableStateOf(false) }; var sec by remember { mutableStateOf(false) }; var del by remember { mutableStateOf(false) }; var showDone by remember { mutableStateOf(false) }
+    if (edit) EditProject(p, { edit = false }); if (sec) AskName("New section", "Section name", { sec = false }) { Store.addSection(id, it) }
+    if (del) Sure("Delete ${p.name}?", "Its ${plural(all.size, "task")} will be deleted too" + if (Store.connected) ", also in Todoist." else ".", "Delete", { del = false }) { nav.back(); Store.deleteProject(id) }
+    Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
+        Top(p.name, nav) {
+            IcoBtn(if (p.board) "list" else "columns-3", if (p.board) "Show as list" else "Show as board") { Store.changeProject(id) { it.copy(board = !it.board) } }
+            Menu("ellipsis", "Project options", listOf<Pair<String, () -> Unit>>("New section" to { sec = true }, "Edit name and color" to { edit = true }) + listOf("Smart", "Priority", "Name", "Newest", "My order").filter { it != p.sort }.map { s -> "Sort: $s" to { Store.changeProject(id) { it.copy(sort = s) } } } + ("Delete project" to { del = true }))
+        }
+        if (all.isNotEmpty()) Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { Txt("${done.size} of ${all.size} done", 14.sp, c = pal.mut); Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).background(pal.line, RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxWidth(done.size / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(4.dp))) } }
+        if (p.board) LazyRow(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items((listOf<Section?>(null) + secs).filter { it != null || secs.isEmpty() || open.any { t -> t.sec == null } }, { it?.id ?: "none" }) { s -> val l = open.filter { it.sec == s?.id }
+                Column(Modifier.width(288.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Txt(s?.name ?: "No section", 16.sp, FontWeight.SemiBold); Txt("${l.size}", 15.sp, c = pal.mut, m = Modifier.padding(start = 8.dp).weight(1f)); IcoBtn("plus", "Add a task to ${s?.name ?: "this project"}") { nav.add(proj = id, sec = s?.id) } }
+                    LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding()), verticalArrangement = Arrangement.spacedBy(8.dp)) { items(l, { it.id }) { t -> Box(Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, pal.line, RoundedCornerShape(14.dp))) { Plain(t, nav, showProject = false, bg = pal.sheet) } } } } }
+            item { Btn2("New section", icon = "plus") { sec = true } }
+        } else LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
+            if (all.isEmpty() && secs.isEmpty()) item { Empty("No tasks yet", "Tap + to add the first task of this project.") }
+            tasks("n", open.filter { t -> t.sec == null || secs.none { it.id == t.sec } }, nav, showProject = false)
+            secs.forEach { s -> val l = open.filter { it.sec == s.id }; item("s" + s.id) { Head(s.name, l.size) { IcoBtn("plus", "Add a task to ${s.name}") { nav.add(proj = id, sec = s.id) } } }; tasks(s.id, l, nav, showProject = false) }
+            if (done.isNotEmpty()) { item("dh") { Head("Completed", done.size) { Lnk(if (showDone) "Hide" else "Show") { showDone = !showDone } } }; if (showDone) tasks("d", done, nav, false, false) }
+        }
+    }
+}
+
+@Composable fun Search(nav: Nav, pad: PaddingValues) {
+    var q by remember { mutableStateOf("") }; var p by remember { mutableStateOf<Int?>(null) }; var w by remember { mutableStateOf<String?>(null) }; var proj by remember { mutableStateOf<String?>(null) }
+    val f = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { f.requestFocus() } }
+    val now = LocalDate.now(); val any = q.isNotBlank() || p != null || w != null || proj != null
+    val l = if (!any) emptyList() else Store.db.tasks.filter { t -> !t.hist && q.trim().lowercase().split(" ").all { x -> x in (t.t + " " + t.note + " " + t.labels.joinToString(" ") { "@$it" } + " " + (Store.project(t.proj)?.name ?: "inbox")).lowercase() } && (p == null || t.p == p) && (proj == null || t.proj == proj) && when (w) { "Overdue" -> !t.done && t.date != null && t.date!! < now; "Next 7 days" -> !t.done && t.date != null && t.date!! in now..now.plusDays(6); "No date" -> !t.done && t.due == null; "Done" -> t.done; else -> true } }.sortedWith(compareBy<Task> { it.done }.then(smart))
+    Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
+        Row(Modifier.padding(start = 8.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) { IcoBtn("arrow-left", "Back") { nav.back() }; Field(q, { q = it }, "Search tasks", Modifier.focusRequester(f)) }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
+            for (s in listOf("Overdue", "Next 7 days", "No date", "Done")) Chip(s, w == s) { w = if (w == s) null else s }
+            for (n in 1..3) Chip("Priority $n", p == n, "flag", if (p == n) null else Prio[n - 1]) { p = if (p == n) null else n }
+            Store.db.projects.forEach { x -> Chip(x.name, proj == x.id) { proj = if (proj == x.id) null else x.id } } }
+        LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { if (any && l.isEmpty()) item { Empty("No task matches", "Try fewer words, or turn off a filter.") }; if (any && l.isNotEmpty()) item { Txt(plural(l.size, "task"), 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }; tasks("q", l, nav) }
+    }
+}

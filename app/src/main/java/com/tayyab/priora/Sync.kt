@@ -1,0 +1,173 @@
+package com.tayyab.priora
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+/** Keeps the phone and the user's own Todoist account the same, through Todoist's public Sync API. */
+object Sync {
+    var url = "https://api.todoist.com/api/v1/sync"
+    const val BATCH = 90
+
+    class Refused(val code: Int, message: String) : Exception(message)
+
+    fun cmd(type: String, args: JSONObject, tempId: String? = null): String =
+        JSONObject().put("type", type).put("uuid", UUID.randomUUID().toString()).put("args", args)
+            .apply { if (tempId != null) put("temp_id", tempId) }.toString()
+
+    fun dueJson(t: Task): Any {
+        val d = t.due ?: return JSONObject.NULL
+        val o = JSONObject().put("date", if (t.time != null) "${d}T${t.time}:00" else d)
+        if (t.rep != null) o.put("string", Parse.base(t.rep) + (t.time?.let { " at $it" } ?: "")).put("lang", "en").put("is_recurring", true)
+        return o
+    }
+
+    fun addTask(t: Task) = cmd("item_add", JSONObject().apply {
+        put("content", t.t); put("description", t.note); put("priority", 5 - t.p); put("labels", JSONArray(t.labels))
+        if (t.due != null) put("due", dueJson(t))
+        if (t.parent != null) put("parent_id", t.parent) else {
+            if (t.proj != null) put("project_id", t.proj)
+            if (t.sec != null) put("section_id", t.sec)
+        }
+    }, t.id)
+
+    /** The commands that turn [a] into [b]. */
+    fun changes(a: Task, b: Task, inbox: String?): List<String> {
+        val o = JSONObject()
+        if (a.t != b.t) o.put("content", b.t)
+        if (a.note != b.note) o.put("description", b.note)
+        if (a.p != b.p) o.put("priority", 5 - b.p)
+        if (a.labels != b.labels) o.put("labels", JSONArray(b.labels))
+        if (a.due != b.due || a.time != b.time || a.rep != b.rep) o.put("due", dueJson(b))
+        val out = ArrayList<String>()
+        if (o.length() > 0) out += cmd("item_update", o.put("id", b.id))
+        if (b.parent == null && (a.proj != b.proj || a.sec != b.sec || a.parent != null)) {
+            val m = JSONObject().put("id", b.id)
+            if (b.sec != null) m.put("section_id", b.sec) else (b.proj ?: inbox)?.let { m.put("project_id", it) }
+            if (m.length() > 1) out += cmd("item_move", m)
+        }
+        return out
+    }
+
+    fun call(token: String, syncToken: String, commands: List<String>): JSONObject {
+        fun e(s: String) = URLEncoder.encode(s, "UTF-8")
+        val body = "sync_token=${e(syncToken)}&resource_types=${e("[\"items\",\"projects\",\"sections\"]")}" +
+            if (commands.isEmpty()) "" else "&commands=${e(commands.joinToString(",", "[", "]"))}"
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 40000; c.doOutput = true
+            c.setRequestProperty("Authorization", "Bearer $token")
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            c.outputStream.use { it.write(body.toByteArray()) }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw Refused(code, "Todoist answered $code")
+            return JSONObject(text)
+        } finally { c.disconnect() }
+    }
+
+    private fun JSONObject.s(k: String): String? = if (isNull(k)) null else optString(k).ifEmpty { null }
+
+    /** A Todoist task as ours. What only this phone knows (my day, length, reminder) is kept from [old]. */
+    fun task(o: JSONObject, old: Task?, inbox: String?, zone: ZoneId = ZoneId.systemDefault()): Task {
+        val due = o.optJSONObject("due")
+        val raw = due?.s("date")
+        var date = raw?.take(10)
+        var time: String? = null
+        if (raw != null && raw.length > 10) {
+            val at = if (raw.endsWith("Z")) Instant.parse(raw).atZone(zone).toLocalDateTime() else LocalDateTime.parse(raw.take(19))
+            date = at.toLocalDate().toString(); time = at.format(DateTimeFormatter.ofPattern("HH:mm"))
+        }
+        val base = old ?: Task(o.getString("id"), "")
+        val proj = o.s("project_id")
+        return base.copy(
+            id = o.getString("id"), t = o.optString("content"), note = o.optString("description"), p = (5 - o.optInt("priority", 1)).coerceIn(1, 4),
+            proj = if (proj == inbox) null else proj, sec = o.s("section_id"), parent = o.s("parent_id"), labels = o.optJSONArray("labels").strings(),
+            due = date, time = time, rep = if (due?.optBoolean("is_recurring") == true) due.s("string") else null,
+            done = o.optBoolean("checked"),
+            doneAt = if (!o.optBoolean("checked")) 0 else runCatching { Instant.parse(o.getString("completed_at")).toEpochMilli() }.getOrDefault(System.currentTimeMillis()),
+            at = runCatching { Instant.parse(o.getString("added_at")).toEpochMilli() }.getOrDefault(base.at),
+            order = o.optLong("child_order"), sample = false
+        )
+    }
+
+    class Applied(val db: Db, val problems: List<String>)
+
+    /** Put Todoist's answer into [db]. [sent] are the commands that went with the request. */
+    fun apply(db: Db, r: JSONObject, sent: List<String>): Applied {
+        val problems = ArrayList<String>()
+        val status = r.optJSONObject("sync_status")
+        val refusedAdds = HashSet<String>()
+        for (c in sent) {
+            val o = JSONObject(c); val s = status?.opt(o.getString("uuid"))
+            if (s is JSONObject) {
+                problems += s.optString("error", "Todoist did not accept a change")
+                if (o.getString("type").endsWith("_add")) refusedAdds += o.optString("temp_id")
+            }
+        }
+        // New things get Todoist's own ids, here and in the changes still waiting.
+        val map = r.optJSONObject("temp_id_mapping") ?: JSONObject()
+        fun id(x: String?) = if (x != null && map.has(x)) map.getString(x) else x
+        val sentSet = sent.toSet()
+        var queue = db.queue.filter { it !in sentSet }
+        for (k in map.keys()) queue = queue.map { it.replace("\"$k\"", "\"${map.getString(k)}\"") }
+        val waiting = queue.mapNotNull { q -> JSONObject(q).let { it.getJSONObject("args").optString("id").ifEmpty { it.optString("temp_id") } }.ifEmpty { null } }.toSet()
+
+        val rp = r.optJSONArray("projects").objects(); val ri = r.optJSONArray("items").objects(); val rs = r.optJSONArray("sections").objects()
+        val inbox = rp.firstOrNull { it.optBoolean("inbox_project") || it.optBoolean("is_inbox_project") }?.getString("id") ?: db.inbox
+        val full = r.optBoolean("full_sync")
+        fun gone(o: JSONObject) = o.optBoolean("is_deleted") || o.optBoolean("is_archived")
+
+        val projects = LinkedHashMap<String, Project>()
+        db.projects.forEach { p -> id(p.id)!!.let { projects[it] = p.copy(id = it) } }
+        rp.filter { it.getString("id") != inbox && it.getString("id") !in waiting }.forEach { o ->
+            val i = o.getString("id"); val old = projects[i]
+            if (gone(o)) projects.remove(i) else projects[i] = (old ?: Project(i, "")).copy(
+                name = o.optString("name"), color = o.optString("color", "charcoal"), order = o.optLong("child_order"),
+                board = old?.board ?: (o.optString("view_style") == "board"), sample = false)
+        }
+        val sections = LinkedHashMap<String, Section>()
+        db.sections.forEach { s -> id(s.id)!!.let { sections[it] = s.copy(id = it, proj = id(s.proj)!!) } }
+        rs.filter { it.getString("id") !in waiting }.forEach { o ->
+            val i = o.getString("id")
+            if (gone(o)) sections.remove(i) else sections[i] = Section(i, o.optString("name"), o.optString("project_id"), o.optLong("section_order", sections[i]?.order ?: 0))
+        }
+        val tasks = LinkedHashMap<String, Task>()
+        db.tasks.forEach { t -> id(t.id)!!.let { tasks[it] = t.copy(id = it, proj = id(t.proj), sec = id(t.sec), parent = id(t.parent)) } }
+        ri.filter { it.getString("id") !in waiting }.forEach { o ->
+            val i = o.getString("id")
+            if (o.optBoolean("is_deleted")) tasks.remove(i) else tasks[i] = task(o, tasks[i], inbox)
+        }
+        if (full) {
+            // A full answer lists every open task, so an open one missing from it was removed elsewhere.
+            val there = ri.map { it.getString("id") }.toSet(); val new = map.keys().asSequence().map { map.getString(it) }.toSet()
+            tasks.values.removeAll { !it.done && !it.hist && it.id !in there && it.id !in new && it.id !in waiting && it.id !in refusedAdds }
+            val pj = rp.map { it.getString("id") }.toSet()
+            projects.keys.removeAll { it !in pj && it !in new && it !in waiting && it !in refusedAdds }
+        }
+        val known = projects.keys
+        return Applied(db.copy(
+            tasks = tasks.values.map { if (it.proj != null && it.proj !in known) it.copy(proj = null, sec = null) else it },
+            projects = projects.values.sortedBy { it.order }, sections = sections.values.filter { it.proj in known }.sortedBy { it.order },
+            inbox = inbox, syncToken = r.optString("sync_token", db.syncToken).ifEmpty { db.syncToken }, queue = queue, lastSync = System.currentTimeMillis()
+        ), problems)
+    }
+
+    /** Everything already on the phone, as commands for a first connection. */
+    fun everything(db: Db): List<String> {
+        val out = ArrayList<String>()
+        db.projects.filter { !it.sample }.forEach { out += cmd("project_add", JSONObject().put("name", it.name).put("color", it.color), it.id) }
+        val live = db.projects.filter { !it.sample }.map { it.id }.toSet()
+        db.sections.filter { it.proj in live }.forEach { out += cmd("section_add", JSONObject().put("name", it.name).put("project_id", it.proj), it.id) }
+        val open = db.tasks.filter { !it.sample && !it.done && !it.hist }; val ids = open.map { it.id }.toSet()
+        (open.filter { it.parent == null } + open.filter { it.parent != null && it.parent in ids }).forEach { out += addTask(it) }
+        return out
+    }
+}
