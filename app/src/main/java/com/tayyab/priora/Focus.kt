@@ -76,7 +76,7 @@ private fun DrawScope.ticks(n: Int, part: Float, on: Color, off: Color, len: Flo
 @Composable private fun Pomodoro(nav: Nav) { val f = Store.db.focus; val now = rememberNow(); val run = f.end > 0; val all = Focus.length(f) * 60000L; val left = if (run) (f.end - now).coerceAtLeast(0) else if (f.phase.isEmpty()) all else f.left; var pick by remember { mutableStateOf(false) }; var set by remember { mutableStateOf(false) }
     val rest = f.phase.contains("reak"); val t = Store.task(f.task)?.takeIf { !it.done }
     Card { Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Dial(if (f.phase.isEmpty()) 0f else 1f - left / all.toFloat(), 264.dp, if (rest) Colors["green"]!! else Gold) { Txt(f.phase.ifEmpty { "Ready" }, 15.sp, c = pal.mut); Digits(span(left), 54.sp, pal.ink); Txt("Round ${f.round} of ${f.rounds}", 14.sp, c = pal.mut) }
+        Dial(if (f.phase.isEmpty()) 0f else 1f - left / all.toFloat(), 264.dp, if (rest) Colors["green"]!! else Gold) { Txt(f.phase.ifEmpty { "Ready" }, 15.sp, c = pal.mut); Digits(span(left), 54.sp, pal.ink, say = spoken(left)); Txt("Round ${f.round} of ${f.rounds}", 14.sp, c = pal.mut) }
         Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).clickable { pick = true }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Ico("circle-check", 18.dp, pal.mut); Txt(t?.t ?: "Choose a task to work on", 15.sp, FontWeight.Medium, max = 1); Ico("chevron-down", 16.dp, pal.mut) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp)) {
             if (f.phase.isEmpty()) Btn("Start focus", Modifier.weight(1f)) { Focus.start() }
@@ -104,16 +104,16 @@ private fun DrawScope.ticks(n: Int, part: Float, on: Color, off: Color, len: Flo
 
 @Composable private fun ClockPage(nav: Nav) { val now = rememberNow(); val t = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()); val u = upcoming(now = now)
     Card { Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) { DayClock(270.dp, pal.ink, pal.mut.copy(alpha = .4f))
-        Digits(fmtTime(t.toLocalTime()), 40.sp, pal.ink, Modifier.padding(top = 16.dp)); Txt(fmt(t.toLocalDate(), "EEEE, d MMMM yyyy"), 15.sp, c = pal.mut)
-        Txt(if (u == null) "Nothing with a time in the next day" else "${u.task.t} in ${span(u.at - now)}", 15.sp, FontWeight.Medium, m = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), max = 1) } }
+        Digits(fmtTime(t.toLocalTime()), 40.sp, pal.ink, Modifier.padding(top = 16.dp), say = clockText(t.toLocalTime())); Txt(fmt(t.toLocalDate(), "EEEE, d MMMM yyyy"), 15.sp, c = pal.mut)
+        if (u == null) Txt("Nothing with a time in the next day", 15.sp, c = pal.mut, m = Modifier.padding(top = 12.dp)) else Digits("${u.task.t} in ${span(u.at - now)}", 15.sp, pal.ink, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), FontWeight.Medium, "${u.task.t} in ${spoken(u.at - now)}") } }
     Card { Row(Modifier.fillMaxWidth().clickable { nav.go("desk") }.padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Ico("maximize", 22.dp); Column(Modifier.weight(1f)) { Txt("Desk clock", 16.sp, FontWeight.Medium); Txt("Fills the screen and keeps it on", 14.sp, c = pal.mut) }; Ico("chevron-right", 18.dp, pal.mut) } } }
 fun fmtTime(t: LocalTime): String = t.format(java.time.format.DateTimeFormatter.ofPattern("h:mm:ss a", java.util.Locale.ENGLISH))
 
 /** The clock on the whole wallpaper, for a phone standing on a desk. */
 @Composable fun Desk(nav: Nav) { val a = LocalContext.current as Activity; DisposableEffect(Unit) { a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); onDispose { a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } }
     val now = rememberNow(); val t = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()); val u = upcoming(now = now); val w = pal.onWall
-    Column(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { nav.back() }.systemBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) { Spacer(Modifier.weight(.5f)); DayClock(300.dp, w, w.copy(alpha = .4f)); Digits(fmtTime(t.toLocalTime()), 46.sp, w, Modifier.padding(top = 26.dp)); Txt(fmt(t.toLocalDate(), "EEEE, d MMMM"), 17.sp, c = w.copy(alpha = .8f)); Spacer(Modifier.weight(1f))
-        if (u != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xE6141416)).padding(18.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Txt(u.task.t, 18.sp, FontWeight.SemiBold, Color.White, Modifier.weight(1f), 1); Digits(span(u.at - now), 24.sp, Gold) }; GoldBar(u.part(now), 8.dp, Color(0xFF38383D), Modifier.padding(top = 12.dp)) } } }
+    Column(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { nav.back() }.systemBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) { Spacer(Modifier.weight(.5f)); DayClock(300.dp, w, w.copy(alpha = .4f)); Digits(fmtTime(t.toLocalTime()), 46.sp, w, Modifier.padding(top = 26.dp), say = clockText(t.toLocalTime())); Txt(fmt(t.toLocalDate(), "EEEE, d MMMM"), 17.sp, c = w.copy(alpha = .8f)); Spacer(Modifier.weight(1f))
+        if (u != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xE6141416)).padding(18.dp)) { Row(verticalAlignment = Alignment.CenterVertically) { Txt(u.task.t, 18.sp, FontWeight.SemiBold, Color.White, Modifier.weight(1f), 1); Digits(span(u.at - now), 24.sp, Gold, say = "in " + spoken(u.at - now)) }; GoldBar(u.part(now), 8.dp, Color(0xFF38383D), Modifier.padding(top = 12.dp)) } } }
 
 // ---- counters ----
 object Count {

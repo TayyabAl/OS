@@ -41,7 +41,7 @@ tap "Add task"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap 
 T=$(date -u -d "+3 hours" +%H:%M); true
 tap "Add a task"; typ "Client meeting $(adb shell date -d @$(( $(adb shell date +%s | tr -d '\r') + 240 )) +%H:%M | tr -d '\r')"; tap "Add event"; sleep 1; dump; if grep -q 'text="Close"' shots/ui.xml; then tap "Close"; fi
 see "Next at"; see "Client meeting"; shot 06-countdown; sleep 3; shot 06b-countdown
-adb shell cmd statusbar expand-notifications; sleep 2; see "Client meeting"; shot 07-notification; adb shell cmd statusbar collapse; sleep 1
+adb shell cmd statusbar expand-notifications; sleep 2; shot 07-notification; adb shell dumpsys notification --noredact | grep -q "android.title=String (Client meeting)" && echo "Seen: countdown notification" || { echo "Not on screen: countdown notification"; BAD=$((BAD+1)); }; adb shell cmd statusbar collapse; sleep 1
 up; shot 08-myday-scrolled
 tap "Calendar"; see "Client meeting"; shot 09-days; tap "Month"; shot 10-month; tap "Week"; shot 11-week; tap "Day"; shot 12-day
 tap "Lists"; see "Inbox"; shot 13-lists; up; tap "Product launch"; see "To do"; shot 14-project; tap "Show as board"; shot 15-board; back
@@ -66,7 +66,7 @@ tap "More"; tap "App lock"; tap "Turn off the lock"; tap "Turn off"; see "Set a 
 adb shell input keyevent HOME; adb root >/dev/null; sleep 3; adb wait-for-device
 adb shell settings put global auto_time 0
 adb shell date "$(date -u -d tomorrow +%m%d)1659$(date -u -d tomorrow +%Y).45"; sleep 35
-adb shell cmd statusbar expand-notifications; sleep 2; see "Ali ko call"; shot 30-ring
+adb shell cmd statusbar expand-notifications; sleep 2; shot 30-ring; adb shell dumpsys notification --noredact | grep -q "android.title=String (Ali ko call)" && echo "Seen: reminder" || { echo "Not on screen: reminder"; BAD=$((BAD+1)); }
 adb logcat -d > shots/logcat.txt
 if grep -E "FATAL EXCEPTION|ANR in $P|E Priora" shots/logcat.txt; then echo "Errors found"; exit 1; fi
 if [ $BAD -gt 0 ]; then echo "Errors found: $BAD steps failed"; exit 1; fi
