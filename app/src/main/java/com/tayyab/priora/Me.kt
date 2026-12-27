@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
 /** Ask for notifications, or open the phone's settings when Android no longer asks. */
-@Composable fun rememberNotify(then: () -> Unit = {}): () -> Unit {
-    val c = LocalContext.current; val l = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> resumes++; if (ok) Alarms.plan() else runCatching { c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) }; then() }
+@Composable fun rememberNotify(settings: Boolean = true, then: () -> Unit = {}): () -> Unit {
+    val c = LocalContext.current; val l = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> resumes++; if (ok) Alarms.plan() else if (settings) runCatching { c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) }; then() }
     return { if (Build.VERSION.SDK_INT >= 33 && !Alarms.allowed(c)) l.launch(Manifest.permission.POST_NOTIFICATIONS) else then() }
 }
 

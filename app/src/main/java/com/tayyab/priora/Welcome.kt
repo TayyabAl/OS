@@ -60,7 +60,7 @@ var step by mutableIntStateOf(0)
 
 @Composable private fun Setup() {
     var name by remember { mutableStateOf("") }; var sample by remember { mutableStateOf(false) }
-    val go = rememberNotify { val s = sample; Store.edit { d -> (if (s) samples(d) else d).copy(name = name.trim(), welcomed = true) } }
+    val go = rememberNotify(false) { val s = sample; Store.edit { d -> (if (s) samples(d) else d).copy(name = name.trim(), welcomed = true) } }
     Column(Modifier.fillMaxSize().background(pal.bg).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
         Txt("What should we call you?", 30.sp, FontWeight.SemiBold, m = Modifier.padding(top = 36.dp, bottom = 20.dp), lh = 35.sp); Field(name, { name = it }, "Your name")
         for ((i, a, b) in listOf(Triple("notebook-pen", "Type it as you say it", "\"Call Ali tomorrow 5pm p1\" or \"Ali ko call kal 5 baje\""), Triple("bell", "Reminders that ring", "Even without internet. Android will ask you to allow them."), Triple("sparkles", "Claude can add tasks", "Connect it later from the Claude tab. It is free.")))

@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # Uses the app on an emulator the way a person would, and keeps a picture of every screen.
-set -euo pipefail
+set -uo pipefail
+BAD=0 # a failed step is noted and the rest still runs, so one run shows everything
 P=com.tayyab.priora; mkdir -p shots
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb pull /sdcard/ui.xml shots/ui.xml >/dev/null 2>&1 || true; }
 shot() { sleep 1; adb exec-out screencap -p > "shots/$1.png"; }
-see() { for _ in $(seq 1 10); do dump; if grep -qi -- "$1" shots/ui.xml; then echo "Seen: $1"; return 0; fi; sleep 1; done; echo "Not on screen: $1"; shot missing; exit 1; }
+see() { for _ in $(seq 1 10); do dump; if grep -qi -- "$1" shots/ui.xml; then echo "Seen: $1"; return 0; fi; sleep 1; done; echo "Not on screen: $1"; BAD=$((BAD+1)); shot "z-missing-$BAD"; return 1; }
 tap() { # tap the first thing whose text or label starts with $1
-  see "$1"; read -r x y < <(python3 - "$1" <<'PY'
+  see "$1" || return 0; read -r x y < <(python3 - "$1" <<'PY'
 import re,sys
 import xml.etree.ElementTree as E
 w=sys.argv[1].lower()
-for n in E.parse('shots/ui.xml').iter('node'):
-    if any(n.get(k,'').lower().startswith(w) for k in('text','content-desc')):
+N=list(E.parse('shots/ui.xml').iter('node')); T=lambda n:[n.get(k,'').lower() for k in('text','content-desc')]
+for n in [n for n in N if w in T(n)]+[n for n in N if any(x.startswith(w) for x in T(n))]:
+    if 1:
         a=list(map(int,re.findall(r'\d+',n.get('bounds')))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
   ); adb shell input tap "$x" "$y"; sleep 1.2; }
@@ -62,4 +64,5 @@ adb shell date "$(date -u -d tomorrow +%m%d)1659$(date -u -d tomorrow +%Y).45"; 
 adb shell cmd statusbar expand-notifications; sleep 2; see "Ali ko call"; shot 22-ring
 adb logcat -d > shots/logcat.txt
 if grep -E "FATAL EXCEPTION|ANR in $P|E Priora" shots/logcat.txt; then echo "Errors found"; exit 1; fi
+if [ $BAD -gt 0 ]; then echo "Errors found: $BAD steps failed"; exit 1; fi
 echo "Phone test passed"
