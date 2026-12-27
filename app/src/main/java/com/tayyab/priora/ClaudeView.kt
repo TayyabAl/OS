@@ -34,7 +34,7 @@ object Claude {
             Store.toast = Store.Toast("The Claude app is not on this phone. The question is copied") }
     }
     /** Without Todoist Claude can't see the tasks, so the open ones go along as text. */
-    fun list(): String { val now = LocalDate.now(); return "\n\nToday is ${fmt(now, "EEEE d MMMM yyyy")}. My open tasks:\n" + Store.db.tasks.filter { !it.done && it.parent == null }.sortedWith(smart).take(80).joinToString("\n") { t ->
+    fun list(): String { val now = LocalDate.now(); return "\n\nToday is ${fmt(now, "EEEE d MMMM yyyy")}. My open tasks:\n" + Store.db.todo.filter { !it.done && it.parent == null }.sortedWith(smart).take(80).joinToString("\n") { t ->
         "- ${if (t.meets) "${t.kind}: " else ""}${t.t}" + (t.on()?.let { ", ${fmt(it, "EEE d MMM")}" } ?: "") + (t.clock?.let { " ${clockText(it)}" } ?: "") + (if (t.p < 4) ", priority ${t.p}" else "") + (Store.project(t.proj)?.let { ", ${it.name}" } ?: "") } }
     fun ago(ms: Long): String { val m = (System.currentTimeMillis() - ms) / 60000; return if (ms == 0L) "not yet" else if (m < 1) "just now" else if (m < 60) "${plural(m.toInt(), "minute")} ago" else if (m < 1440) "${plural((m / 60).toInt(), "hour")} ago" else dayName(dayOf(ms)).lowercase() }
 }
@@ -42,9 +42,8 @@ object Claude {
 @Composable fun ClaudeView(nav: Nav, pad: PaddingValues) {
     val c = LocalContext.current; val on = Store.connected; var token by remember { mutableStateOf("") }; var err by remember { mutableStateOf<String?>(null) }; var off by remember { mutableStateOf(false) }
     if (off) Sure("Disconnect Todoist?", "Your tasks stay on this phone. Claude will no longer see changes you make here.", "Disconnect", { off = false }) { Store.disconnect() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad)) {
-        Txt("Claude", 26.sp, FontWeight.SemiBold, m = Modifier.padding(start = 20.dp, top = 12.dp))
-        Txt(if (on) "Tell Claude what you need to do. It writes to your Todoist account, and the tasks appear here." else "Connect once, then tell Claude \"add a meeting with Ali on Friday at 3\" and it appears here.", 16.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
+        Hero("Claude", if (on) "Tell Claude what you need to do. It writes to your Todoist account, and it appears here." else "Connect once, then say \"meeting with Ali on Friday at 3\" or \"add milk to the groceries\", and it appears here.", pad.calculateTopPadding())
         if (on) {
             val w = Store.db.queue.size
             Row(Modifier.fillMaxWidth().padding(20.dp).background(pal.soft, RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -60,7 +59,7 @@ object Claude {
                 Field(token, { token = it.trim(); err = null }, "API token", Modifier.padding(top = 10.dp), opt = KeyboardOptions(keyboardType = KeyboardType.Password), look = PasswordVisualTransformation())
                 if (err != null) Txt(err!!, 14.sp, c = if (pal.dark) androidx.compose.ui.graphics.Color(0xFFFF7A70) else Prio[0], m = Modifier.padding(top = 8.dp))
                 Btn(if (Store.syncing) "Connecting" else "Connect", Modifier.fillMaxWidth().padding(top = 10.dp), token.length > 10 && !Store.syncing) { Store.connect(token) { e -> err = e; if (e == null) { token = ""; Store.toast = Store.Toast("Connected. Your tasks are syncing") } } } }
-            step(3, "Turn on Todoist in Claude", "In the Claude app, open Settings, then Connectors, and connect Todoist with the same account. For meetings, Claude adds the tag \"event\" or \"appointment\".")
+            step(3, "Turn on Todoist in Claude", "In the Claude app, open Settings, then Connectors, and connect Todoist with the same account. Tasks tagged \"event\", \"appointment\" or \"grocery\" go to the right page here.")
         }
         Head("Ask Claude")
         val t = if (on) "" else Claude.list(); val my = if (on) "Look at my Todoist. " else "Look at my task list below. "
@@ -72,5 +71,6 @@ object Claude {
             Row(Modifier.fillMaxWidth().clickable { Claude.ask(c, text + if (q.startsWith("Break")) "" else t) }.heightIn(min = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico(icon, 21.dp); Txt(q, 16.sp, m = Modifier.weight(1f)); Ico("chevron-right", 18.dp, pal.mut) }
         Txt(if (on) "The question opens in the Claude app. You send it from there." else "The question opens in the Claude app with a copy of your open tasks. You send it from there.", 13.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
         if (on) Lnk("Disconnect Todoist", Modifier.padding(start = 12.dp), pal.mut) { off = true }
+        Spacer(Modifier.height(pad.calculateBottomPadding()))
     }
 }

@@ -22,17 +22,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val stacks = listOf(listOf("mint_green", "sky_blue", "red"), listOf("yellow", "red"), listOf("violet", "yellow", "orange"), listOf("red"), listOf("mint_green", "sky_blue"))
-
-/** The app in small, in the colours of [t]. */
+/** The app in small, with the scene and colours of [t]. */
 @Composable fun Mini(t: Theme, h: Dp, m: Modifier = Modifier) { val p = palOf(t); val on = Store.db.theme == t.name
-    Column(m.semantics(true) { contentDescription = "${t.name} theme"; selected = on }.clip(RoundedCornerShape(20.dp)).border(if (on) 3.dp else 1.dp, if (on) pal.ac else pal.line, RoundedCornerShape(20.dp)).background(p.bg).clickable(role = Role.RadioButton) { Store.edit { it.copy(theme = t.name) } }) {
-        Column(Modifier.fillMaxWidth().height(h * .52f).background(p.head).padding(12.dp)) {
-            Txt(t.name, 16.sp, FontWeight.SemiBold, p.onHead, max = 1); Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.Bottom) { stacks.forEach { s -> Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) { s.forEach { Box(Modifier.fillMaxWidth().height(8.dp).background(colorOf(it), RoundedCornerShape(3.dp))) } } } } }
-        Box(Modifier.fillMaxWidth().height(h * .48f).padding(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) { listOf(Prio[0] to .62f, Prio[2] to .8f, Prio[3] to .5f).forEach { (c, w) -> Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(11.dp).border(2.dp, c, CircleShape)); Box(Modifier.padding(start = 8.dp).fillMaxWidth(w).height(6.dp).background(p.ink.copy(alpha = .7f), RoundedCornerShape(3.dp))) } } }
-            Box(Modifier.align(Alignment.BottomEnd).size(26.dp).background(p.ac, RoundedCornerShape(9.dp)), Alignment.Center) { Ico(if (on) "check" else "plus", 15.dp, p.onAc) } }
+    Column(m.semantics(true) { contentDescription = "${t.name} theme"; selected = on }.clip(RoundedCornerShape(22.dp)).border(if (on) 3.dp else 1.dp, if (on) pal.ac else pal.line, RoundedCornerShape(22.dp)).background(p.bg).clickable(role = Role.RadioButton) { Store.edit { it.copy(theme = t.name) } }) {
+        Column(Modifier.fillMaxWidth().height(h * .66f).scene(t)) {
+            Txt(t.name, 17.sp, FontWeight.SemiBold, Color.White, Modifier.padding(start = 14.dp, top = 12.dp), max = 1); Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth().height(12.dp).background(p.bg, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))) }
+        Box(Modifier.fillMaxWidth().height(h * .34f).padding(start = 14.dp, end = 12.dp, bottom = 12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) { listOf(Prio[0] to .62f, Prio[2] to .5f).forEach { (c, w) -> Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(11.dp).border(2.dp, c, CircleShape)); Box(Modifier.padding(start = 8.dp).fillMaxWidth(w).height(6.dp).background(p.ink.copy(alpha = .6f), RoundedCornerShape(3.dp))) } } }
+            Box(Modifier.align(Alignment.BottomEnd).size(28.dp).background(p.ac, RoundedCornerShape(9.dp)), Alignment.Center) { Ico(if (on) "check" else "plus", 16.dp, p.onAc) } }
     } }
 
 @Composable fun ThemesView(nav: Nav, pad: PaddingValues) = Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
@@ -40,8 +38,8 @@ private val stacks = listOf(listOf("mint_green", "sky_blue", "red"), listOf("yel
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.padding(vertical = 8.dp).fillMaxWidth().background(pal.soft, RoundedCornerShape(12.dp)).padding(3.dp)) { for (m in listOf("Auto", "Light", "Dark")) { val on = Store.db.mode == m
             Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(if (on) pal.ac else Color.Transparent).clickable { Store.edit { it.copy(mode = m) } }, Alignment.Center) { Txt(m, 14.sp, FontWeight.Medium, if (on) pal.onAc else pal.ink) } } }
-        Txt("Auto follows your phone. Midnight is always dark.", 14.sp, c = pal.mut, m = Modifier.padding(bottom = 14.dp))
-        Themes.chunked(2).forEach { r -> Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) { r.forEach { Mini(it, 176.dp, Modifier.weight(1f)) } } }
+        Txt("Auto follows your phone.", 14.sp, c = pal.mut, m = Modifier.padding(bottom = 14.dp))
+        Themes.chunked(2).forEach { r -> Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) { r.forEach { Mini(it, 204.dp, Modifier.weight(1f)) } } }
         Spacer(Modifier.height(pad.calculateBottomPadding()))
     }
 }

@@ -92,7 +92,7 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
 @Composable private fun Month(m: YearMonth, nav: Nav) {
     val now = LocalDate.now(); val first = monday(m.atDay(1)); val weeks = (ChronoUnit.DAYS.between(first, m.atEndOfMonth()) / 7 + 1).toInt()
     val db = Store.db; val events = rememberEvents(first, first.plusDays(weeks * 7L - 1))
-    val per = remember(db.tasks, m) { val o = HashMap<LocalDate, MutableList<Task>>(); db.tasks.filter { it.due != null && !it.hist }.forEach { t -> Parse.dates(t, first, first.plusDays(weeks * 7L - 1)).forEach { o.getOrPut(it) { ArrayList() } += t } }; o.values.forEach { l -> l.sortWith(compareBy({ it.done }, { it.p })) }; o }
+    val per = remember(db.todo, m) { val o = HashMap<LocalDate, MutableList<Task>>(); db.todo.filter { it.due != null && !it.hist }.forEach { t -> Parse.dates(t, first, first.plusDays(weeks * 7L - 1)).forEach { o.getOrPut(it) { ArrayList() } += t } }; o.values.forEach { l -> l.sortWith(compareBy({ it.done }, { it.p })) }; o }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row { "Mon Tue Wed Thu Fri Sat Sun".split(" ").forEach { Box(Modifier.weight(1f).padding(vertical = 6.dp), Alignment.Center) { Txt(it, 13.sp, c = pal.mut) } } }
         for (w in 0 until weeks) Row { for (i in 0..6) {
@@ -107,7 +107,7 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
 }
 
 @Composable private fun Agenda(d: LocalDate, nav: Nav) {
-    val l = tasksOn(d, Store.db.tasks); val ev = rememberEvents(d, d)
+    val l = tasksOn(d, Store.db.todo); val ev = rememberEvents(d, d)
     Head(dayName(d), l.size) { Lnk("Add") { nav.add(due = d) } }
     ev.forEach { EventRow(it, d) }; l.forEach { key(it.id) { Row_(it, nav, showDate = false) } }
     if (l.isEmpty() && ev.isEmpty()) Txt("Nothing on this day.", 15.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
@@ -120,13 +120,13 @@ private class Block(val from: Int, val to: Int, val task: Task?, val event: Even
     val hour = 56.dp; val now = LocalDate.now(); val wide = days.size == 1; val db = Store.db; val events = rememberEvents(days.first(), days.last())
     val scroll = rememberScrollState(); val dens = LocalDensity.current; var clock by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); clock = LocalTime.now() } }
-    val firstTimed = remember(days) { days.flatMap { tasksOn(it, db.tasks) }.mapNotNull { it.clock?.hour }.minOrNull() }
+    val firstTimed = remember(days) { days.flatMap { tasksOn(it, db.todo) }.mapNotNull { it.clock?.hour }.minOrNull() }
     LaunchedEffect(days) { scroll.scrollTo(with(dens) { (hour * ((minOf(firstTimed ?: 8, if (now in days) LocalTime.now().hour else 8) - 1).coerceAtLeast(0))).roundToPx() }) }
     Column(Modifier.fillMaxSize()) {
         if (!wide) Row(Modifier.padding(start = 44.dp, end = 8.dp)) { days.forEach { d -> Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { nav.day = d; nav.calMode = "Day" }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Txt(fmt(d, "EEE"), 13.sp, c = pal.mut, max = 1); Box(Modifier.size(28.dp).background(if (d == now) pal.ac else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 14.sp, FontWeight.SemiBold, if (d == now) pal.onAc else pal.ink) } } } }
         Row(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(start = if (wide) 0.dp else 44.dp, end = 8.dp, bottom = 6.dp)) { days.forEach { d ->
-            val l = tasksOn(d, db.tasks).filter { it.time == null }; val e = events.filter { it.on(d) && it.allDay }
+            val l = tasksOn(d, db.todo).filter { it.time == null }; val e = events.filter { it.on(d) && it.allDay }
             Column(Modifier.weight(1f).padding(horizontal = 1.dp), Arrangement.spacedBy(2.dp)) {
                 if (wide) { e.forEach { EventRow(it, d) }; l.forEach { key(it.id) { Row_(it, nav, showDate = false) } } }
                 else { e.take(1).forEach { Tiny(it.t, Color(it.color)) {} }; l.take(3).forEach { t -> Tiny(t.t, taskColor(t).copy(alpha = if (t.done) .35f else 1f)) { nav.go("task", t.id) } }; if (l.size > 3) Txt("+${l.size - 3}", 13.sp, c = pal.mut) } } } }
@@ -137,7 +137,7 @@ private class Block(val from: Int, val to: Int, val task: Task?, val event: Even
                 val w = maxWidth
                 for (h in 0..24) Box(Modifier.offset(y = hour * h).fillMaxWidth().height(1.dp).background(pal.line))
                 if (!wide) Box(Modifier.width(1.dp).fillMaxHeight().background(pal.line))
-                val blocks = tasksOn(d, db.tasks).mapNotNull { t -> t.clock?.let { c -> val s = c.hour * 60 + c.minute; Block(s, minOf(1440, s + maxOf(30, t.dur)), t, null) } } +
+                val blocks = tasksOn(d, db.todo).mapNotNull { t -> t.clock?.let { c -> val s = c.hour * 60 + c.minute; Block(s, minOf(1440, s + maxOf(30, t.dur)), t, null) } } +
                     events.filter { it.on(d) && !it.allDay }.map { e -> val s = if (e.start.toLocalDate() < d) 0 else e.start.hour * 60 + e.start.minute; Block(s, maxOf(s + 30, if (e.end.toLocalDate() > d) 1440 else e.end.hour * 60 + e.end.minute), null, e) }
                 place(blocks)
                 blocks.forEach { b -> key(b.task?.id ?: b.event.hashCode()) { val lw = (w - 4.dp) / b.lanes

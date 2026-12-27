@@ -42,7 +42,7 @@ class CoreTest {
         assertEquals("[2027-01-31, 2027-02-28, 2027-03-31, 2027-04-30]", m.toString())
     }
     @Test fun savedAndReadBack() {
-        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, theme = "Ocean", mode = "Dark", filters = listOf(Filter("F", "q", 1, "Done", "p")), queue = listOf("{}"))
+        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, theme = "Ocean", mode = "Dark", filters = listOf(Filter("F", "q", 1, "Done", "p")), queue = listOf("{}"), cartAt = 9, aisles = mapOf("a" to "Snacks"))
         assertEquals(d, dbOf(JSONObject(d.json().toString())))
     }
     @Test fun events() {
@@ -54,9 +54,18 @@ class CoreTest {
     }
     @Test fun everyIconExists() {
         val src = java.io.File("src/main/java/com/tayyab/priora").listFiles()!!.filter { it.name != "Icons.kt" }.joinToString("\n") { it.readText() }
-        val used = Regex("\"([a-z]+(?:-[a-z0-9]+)+)\"").findAll(src).map { it.groupValues[1] }.filter { !it.startsWith("s-") && it != "priora-unread" }.toSet() +
+        val used = Regex("\"([a-z]+(?:-[a-z0-9]+)+)\"").findAll(src).map { it.groupValues[1] }.filter { !it.startsWith("s-") && it !in listOf("priora-unread", "widget-") }.toSet() +
             Regex("(?:Ico|IcoBtn)\\(\"([a-z0-9-]+)\"").findAll(src).map { it.groupValues[1] }
         assertEquals(emptySet<String>(), used - Ic.names)
+    }
+    @Test fun groceries() {
+        fun s(x: String) = Shop.split(x)
+        assertEquals("Aloo" to "2 kg", s("2 kg aloo")); assertEquals("Doodh" to "2", s("doodh 2")); assertEquals("Eggs" to "1 dozen", s("1 dozen eggs")); assertEquals("Olive oil" to "", s("olive oil")); assertEquals("Milk" to "500ml", s("500ml milk")); assertEquals("Eggs" to "12", s("eggs x12"))
+        assertEquals("Doughnuts" to "", s("doughnuts")); assertEquals("Lemons" to "3", s("3 lemons")); assertEquals("7up" to "", s("7up"))
+        assertEquals(listOf("Aloo", "Doodh", "Anday", "Rice"), Shop.many("2 kg aloo, doodh aur anday\n- rice").map { it.first })
+        for ((n, a) in listOf("aloo" to "Fruit and vegetables", "Doodh" to "Dairy and eggs", "Boneless chicken" to "Meat and fish", "ice cream" to "Frozen", "basmati rice" to "Rice, flour and pulses", "Peanut butter" to "Spices, oil and sauces", "Butter" to "Dairy and eggs", "chai patti" to "Drinks", "surf" to "House and cleaning", "Toothpaste" to "Personal care", "Screws" to "Other", "steam iron" to "Other")) assertEquals(n, a, Shop.aisle(n))
+        assertEquals("Snacks", Shop.aisle("Screws", mapOf("screws" to "Snacks")))
+        val g = Task("a", "Milk", "2 l", kind = "grocery"); assertFalse(g.meets); assertTrue(Sync.addTask(g).contains("[\"grocery\"]")); assertTrue(Db(listOf(g)).todo.isEmpty())
     }
     @Test fun todoist() {
         val local = Db(listOf(Task("t1", "Old", proj = "p1", day = "2026-12-27", dur = 60)), listOf(Project("p1", "New one")))

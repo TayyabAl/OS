@@ -34,7 +34,7 @@ object Alarms {
     @Synchronized fun plan() {
         val c = Store.app; val db = Store.db; runCatching { TodayWidget.draw(c) }; val am = c.getSystemService(AlarmManager::class.java)
         val now = LocalDateTime.now(); val list = ArrayList<Pair<LocalDateTime, Intent>>()
-        if (db.reminders) db.tasks.filter { !it.done && it.rem != null && it.time != null && it.due != null }.forEach { t ->
+        if (db.reminders) db.todo.filter { !it.done && it.rem != null && it.time != null && it.due != null }.forEach { t ->
             val clock = t.clock ?: return@forEach; var at = t.on()!!.atTime(clock).minusMinutes(t.rem!!.toLong())
             if (at <= now && t.meets && t.rep != null) Parse.next(t.rep, t.on()!!, t.on()!!)?.let { at = it.atTime(clock).minusMinutes(t.rem.toLong()) }
             if (at > now) list += at to Intent(c, AlarmReceiver::class.java).putExtra("id", t.id)
@@ -67,7 +67,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val db = Store.db; val today = LocalDate.now()
         if (i.getBooleanExtra("morning", false)) {
-            val open = db.tasks.filter { !it.done && it.parent == null && it.due != null }
+            val open = db.todo.filter { !it.done && it.parent == null && it.due != null }
             val all = open.filter { it.on() == today }.sortedWith(smart); val now = all.filter { !it.meets }; val meet = all.filter { it.meets }; val late = open.count { it.late() }
             val say = listOfNotNull(meet.size.takeIf { it > 0 }?.let { plural(it, "event") }, now.size.takeIf { it > 0 }?.let { plural(it, "task") }, late.takeIf { it > 0 }?.let { "$it overdue" })
             if (say.isNotEmpty()) Alarms.show(c, 1, "Your day", say.joinToString(", ") + (all.firstOrNull()?.let { ". First: ${it.t}" } ?: ""), null)

@@ -31,7 +31,7 @@ import java.time.LocalDate
 
 @Composable fun Me(nav: Nav, pad: PaddingValues) {
     val db = Store.db; val c = LocalContext.current; val now = LocalDate.now(); var name by remember { mutableStateOf(db.name) }
-    val done = db.tasks.filter { it.done && it.parent == null }.groupingBy { dayOf(it.doneAt) }.eachCount()
+    val done = db.todo.filter { it.done && it.parent == null }.groupingBy { dayOf(it.doneAt) }.eachCount()
     var streak = 0; run { var d = if ((done[now] ?: 0) >= db.goal) now else now.minusDays(1); while ((done[d] ?: 0) >= db.goal) { streak++; d = d.minusDays(1) } }
     val out = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> if (u != null) Store.toast = Store.Toast(if (runCatching { c.contentResolver.openOutputStream(u)!!.use { it.write(db.json(true).toString(1).toByteArray()) } }.isSuccess) "Backup saved" else "The backup could not be saved") }
     val inn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) Store.toast = Store.Toast(if (runCatching { Store.restore(c.contentResolver.openInputStream(u)!!.use { it.readBytes().decodeToString() }) }.getOrDefault(false)) "Backup restored" else "This file is not a Priora backup") }

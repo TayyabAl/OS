@@ -1,4 +1,6 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/box" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/widget_bg" android:padding="16dp">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/box" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:clipToOutline="true">
+    <ImageView android:id="@+id/scene" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="@null"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp" android:background="#33000000">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:baselineAligned="false" android:paddingBottom="8dp">
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
             <TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B9B9BF" android:textSize="13sp"/>
@@ -11,3 +13,4 @@
     <TextView android:id="@+id/r3" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="34dp" android:gravity="center_vertical" android:maxLines="1" android:ellipsize="end" android:textColor="#F3F3F4" android:textSize="15sp"/>
     <TextView android:id="@+id/r4" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="34dp" android:gravity="center_vertical" android:maxLines="1" android:ellipsize="end" android:textColor="#F3F3F4" android:textSize="15sp"/>
 </LinearLayout>
+</FrameLayout>

@@ -67,7 +67,7 @@ var step by mutableIntStateOf(0)
         for ((i, a, b) in listOf(Triple("notebook-pen", "Type it as you say it", "\"Call Ali tomorrow 5pm p1\" or \"Ali ko call kal 5 baje\""), Triple("bell", "Reminders that ring", "Even without internet. Android will ask you to allow them."), Triple("sparkles", "Claude can add tasks", "Connect it later from the Claude tab. It is free.")))
             Row(Modifier.padding(top = 24.dp), Arrangement.spacedBy(16.dp)) { Ico(i, 24.dp); Column { Txt(a, 16.sp, FontWeight.SemiBold); Txt(b, 15.sp, c = pal.mut) } }
         Txt("Pick your look", 16.sp, FontWeight.SemiBold, m = Modifier.padding(top = 28.dp, bottom = 12.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) { Themes.forEach { Mini(it, 128.dp, Modifier.width(124.dp)) } }
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) { Themes.forEach { Mini(it, 168.dp, Modifier.width(138.dp)) } }
         Btn("Start", Modifier.fillMaxWidth().padding(top = 28.dp)) { sample = false; go() }; Btn2("Look around with sample tasks", Modifier.fillMaxWidth().padding(top = 10.dp)) { sample = true; go() }
     }
 }
@@ -83,5 +83,5 @@ private fun samples(d: Db): Db {
         t("4", "Team stand-up", 3, "s-w", if (n.dayOfWeek.value > 5) 8 - n.dayOfWeek.value else 0, "10:00", "every weekday", k = "event"), t("5", "Walk 30 minutes", 4, "s-f", 0, "18:30", "every day"), t("6", "Pay the electricity bill", 1, "s-h", -1), t("7", "Buy groceries", 3, "s-h", 0, l = listOf("errands")),
         t("8", "Meet Ali about the site", 2, "s-w", 1, "11:00", dur = 90, k = "event", pl = "Blue Area, Islamabad"), t("9", "Dentist", 2, "s-f", 3, "13:00", dur = 45, l = listOf("errands"), k = "appointment", pl = "Clinic, first floor"), t("10", "Write the launch page", 1, "s-l", 2, "09:30", sec = "s-2", dur = 120), t("11", "Choose three photos", 3, "s-l", 4, sec = "s-1"),
         t("12", "Price list check", 2, "s-l", 1, sec = "s-3"), t("13", "Invite the first ten customers", 2, "s-l", 5, sec = "s-1", l = listOf("phone")), t("14", "Renew the car insurance", 2, "s-h", 6), t("15", "Read about SQL window functions", 4, null, null), t("16", "Call the plumber", 3, null, null, l = listOf("phone")),
-        t("17", "Book the venue", 2, "s-l", 0, done = true, sec = "s-3"), t("18", "Weekly report", 2, "s-w", 4, "16:00", "every week", dur = 60)))
+        t("17", "Book the venue", 2, "s-l", 0, done = true, sec = "s-3"), t("18", "Weekly report", 2, "s-w", 4, "16:00", "every week", dur = 60)) + listOf("Milk" to "2 l", "Eggs" to "1 dozen", "Potatoes" to "2 kg", "Tomatoes" to "1 kg", "Bread" to "", "Chicken" to "1 kg", "Basmati rice" to "5 kg", "Dish soap" to "").mapIndexed { i, (n, q) -> Task("s-g$i", n, q, kind = "grocery", rem = null, at = at, order = i.toLong(), sample = true) })
 }

@@ -88,7 +88,7 @@ class Draft(val text: String = "", val due: LocalDate? = null, val time: LocalTi
 @Composable fun PickRem(r: Int?, close: () -> Unit, set: (Int?) -> Unit) = Sheet("Reminder", close) { listOf(null, 0, 5, 10, 15, 30, 60, 1440).forEach { v -> Option(remText(v), r == v, if (v == null) null else "bell") { set(v); close() } } }
 
 @Composable fun PickLen(n: Int, close: () -> Unit, set: (Int) -> Unit) = Sheet("Length", close) { listOf(15, 30, 45, 60, 90, 120, 180, 240, 480).forEach { v -> Option(lenText(v), n == v) { set(v); close() } } }
-@Composable fun PickTags(now: List<String>, close: () -> Unit, set: (List<String>) -> Unit) { var new by remember { mutableStateOf("") }; val all = (Store.db.tasks.flatMap { it.labels } + now).distinct().sorted()
+@Composable fun PickTags(now: List<String>, close: () -> Unit, set: (List<String>) -> Unit) { var new by remember { mutableStateOf("") }; val all = (Store.db.todo.flatMap { it.labels } + now).distinct().sorted()
     Sheet("Tags", close) { all.forEach { l -> Option(l, l in now, "tag") { set(if (l in now) now - l else now + l) } }
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Field(new, { new = it.replace(" ", "_").trimStart('@') }, "New tag", Modifier.weight(1f)); IcoBtn("plus", "Add tag") { if (new.isNotBlank()) { set((now + new).distinct()); new = "" } } } } }
 

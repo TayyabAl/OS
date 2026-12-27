@@ -29,8 +29,8 @@ object Sync {
         return o
     }
 
-    private val KINDS = listOf("event", "appointment")
-    fun tags(t: Task) = JSONArray(t.labels + if (t.meets) listOf(t.kind) else emptyList())
+    private val KINDS = listOf("event", "appointment", "grocery")
+    fun tags(t: Task) = JSONArray(t.labels + if (t.kind != "task") listOf(t.kind) else emptyList())
     fun words(t: Task) = listOf(t.note, if (t.place.isEmpty()) "" else "Place: ${t.place}").filter { it.isNotEmpty() }.joinToString("\n")
     private val placeLine = Regex("(?im)^place:[ \\t]*(.+)$\\n?")
 

@@ -30,7 +30,7 @@ data class Task(
     /** A record that a repeating task was done once. Never synced. */
     val hist: Boolean = false,
     val sample: Boolean = false,
-    /** "task", "event" or "appointment". Todoist and Claude see the last two as a tag of that name. */
+    /** "task", "event", "appointment" or "grocery". Todoist and Claude see the last three as a tag of that name. */
     val kind: String = "task",
     val place: String = "",
 )
@@ -55,7 +55,7 @@ data class Db(
     val reminders: Boolean = true,
     val morning: Boolean = true,
     val phoneCal: Boolean = false,
-    val theme: String = "Ink",
+    val theme: String = "Midnight",
     /** "Auto" follows the phone, or "Light" or "Dark". */
     val mode: String = "Auto",
     val filters: List<Filter> = emptyList(),
@@ -64,10 +64,18 @@ data class Db(
     val lastSync: Long = 0,
     /** Changes not sent to Todoist yet, each a Todoist sync command. */
     val queue: List<String> = emptyList(),
-)
+    /** Things ticked before this moment have left the cart. */
+    val cartAt: Long = 0,
+    /** Aisles the user chose, by the name of the thing. */
+    val aisles: Map<String, String> = emptyMap(),
+) {
+    /** Everything but the shopping, which has a page of its own. */
+    val todo: List<Task> by lazy { tasks.filter { it.kind != "grocery" } }
+    val shop: List<Task> by lazy { tasks.filter { it.kind == "grocery" } }
+}
 
 val Task.date: LocalDate? get() = due?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-val Task.meets get() = kind != "task"
+val Task.meets get() = kind == "event" || kind == "appointment"
 /** The day it counts for now. An event that repeats is not ticked off, so it moves on by itself. */
 fun Task.on(now: LocalDate = LocalDate.now()): LocalDate? { val d = date ?: return null; return if (!meets || rep == null || done || d >= now) d else Parse.next(rep, d, now.minusDays(1)) ?: d }
 /** Late is for things to do. An event that is over is simply over. */
@@ -109,6 +117,7 @@ fun Db.json(forBackup: Boolean = false) = JSONObject().apply {
     put("name", name); put("goal", goal); put("welcomed", welcomed); put("reminders", reminders)
     put("morning", morning); put("phoneCal", phoneCal)
     put("theme", theme); put("mode", mode)
+    put("cartAt", cartAt); put("aisles", JSONObject(aisles))
     put("filters", JSONArray(filters.map { JSONObject().put("name", it.name).put("q", it.q).put("p", it.p).put("w", it.w).put("proj", it.proj) }))
     if (!forBackup) {
         put("inbox", inbox); put("syncToken", syncToken); put("lastSync", lastSync); put("queue", JSONArray(queue))
@@ -123,7 +132,8 @@ fun dbOf(o: JSONObject) = Db(
     },
     o.optJSONArray("sections").objects().map { Section(it.getString("id"), it.getString("name"), it.getString("proj"), it.optLong("order")) },
     o.optString("name"), o.optInt("goal", 5), o.optBoolean("welcomed"), o.optBoolean("reminders", true),
-    o.optBoolean("morning", true), o.optBoolean("phoneCal"), o.optString("theme", "Ink"), o.optString("mode", "Auto"),
+    o.optBoolean("morning", true), o.optBoolean("phoneCal"), o.optString("theme", "Midnight"), o.optString("mode", "Auto"),
     o.optJSONArray("filters").objects().map { Filter(it.getString("name"), it.optString("q"), it.optInt("p"), it.optString("w"), it.optString("proj")) }, o.s("inbox"), o.optString("syncToken", "*").ifEmpty { "*" },
-    o.optLong("lastSync"), o.optJSONArray("queue").strings()
+    o.optLong("lastSync"), o.optJSONArray("queue").strings(), o.optLong("cartAt"),
+    o.optJSONObject("aisles")?.let { a -> a.keys().asSequence().associateWith { a.getString(it) } } ?: emptyMap()
 )

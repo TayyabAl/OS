@@ -45,22 +45,28 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** [head] is the field behind the top of Home, [ac] the colour of buttons and whatever is chosen. */
-data class Pal(val bg: Color, val ink: Color, val mut: Color, val line: Color, val soft: Color, val sheet: Color, val head: Color, val onHead: Color, val ac: Color, val onAc: Color, val dark: Boolean)
+/** [ac] is the colour of buttons and of whatever is chosen. */
+data class Pal(val bg: Color, val ink: Color, val mut: Color, val line: Color, val soft: Color, val sheet: Color, val ac: Color, val onAc: Color, val dark: Boolean)
 
-class Theme(val name: String, private val head: Long, private val ac: Long, private val tint: Long, private val night: Long, private val acNight: Long, val always: Boolean = false) {
-    val light: Pal get() { val t = Color(0xFF000000 or tint); val h = Color(0xFF000000 or head); val white = Color.White
-        return Pal(lerp(white, t, .10f), Color(0xFF141416), lerp(Color(0xFF66666C), t, .10f), lerp(Color(0xFFECECEE), t, .16f), lerp(Color(0xFFF5F5F6), t, .14f), lerp(white, t, .04f), h, onColor(h), Color(0xFF000000 or ac), onColor(Color(0xFF000000 or ac)), false) }
-    val dark: Pal get() { val n = Color(0xFF000000 or night); val a = Color(0xFF000000 or acNight)
-        return Pal(lerp(Color(0xFF111112), n, .30f), Color(0xFFF3F3F5), lerp(Color(0xFFA3A3AA), a, .12f), lerp(Color(0xFF2B2B2E), n, .55f), lerp(Color(0xFF1F1F21), n, .50f), lerp(Color(0xFF1B1B1D), n, .45f), n, Color.White, a, onColor(a), true) }
+/** A scene and the colours that go with it, by day and by night. */
+class Theme(val name: String, private val ac: Long, private val tint: Long, private val night: Long, private val acNight: Long, val scene: Scene) {
+    private fun c(v: Long) = Color(0xFF000000 or v)
+    val light = Pal(lerp(Color.White, c(tint), .07f), Color(0xFF141416), lerp(Color(0xFF63636A), c(tint), .08f), lerp(Color(0xFFEAEAED), c(tint), .16f), lerp(Color(0xFFF4F4F6), c(tint), .16f), lerp(Color.White, c(tint), .03f), c(ac), onColor(c(ac)), false)
+    val dark = Pal(lerp(Color(0xFF101012), c(night), .34f), Color(0xFFF3F3F5), lerp(Color(0xFFA3A3AA), c(acNight), .12f), lerp(Color(0xFF2B2B2E), c(night), .5f), lerp(Color(0xFF202023), c(night), .55f), lerp(Color(0xFF1B1B1E), c(night), .5f), c(acNight), onColor(c(acNight)), true)
 }
 val Themes = listOf(
-    Theme("Ink", 0x141414, 0x141414, 0xFFFFFF, 0x1E1E20, 0xF3F3F4), Theme("Ocean", 0x0B2F5B, 0x0F5FC2, 0x9CC6F5, 0x0E2A4C, 0x7DB8FF),
-    Theme("Forest", 0x12392B, 0x1B6B4A, 0xA9D3BC, 0x12342A, 0x7FD6A8), Theme("Plum", 0x3A1846, 0x7C3392, 0xD9B8E6, 0x331A3D, 0xDD9FF0),
-    Theme("Ember", 0x4A160E, 0xC23A1E, 0xF3BFB0, 0x42170F, 0xFF9A7D), Theme("Midnight", 0x131B3A, 0x8FB0FF, 0x131B3A, 0x131B3A, 0x8FB0FF, true),
-    Theme("Sky", 0xBFE1FF, 0x1C5DB0, 0xBFE1FF, 0x16324C, 0xA5D3FF), Theme("Rose", 0xFAD0DB, 0xB02F5C, 0xFAD0DB, 0x47202E, 0xFFAFC6),
-    Theme("Sand", 0xEBDCC2, 0x7A4E22, 0xEBDCC2, 0x3A2D1C, 0xE9C79A), Theme("Mint", 0xBDEBDA, 0x0E6B55, 0xBDEBDA, 0x12382F, 0x8FE3C8))
-@Composable fun palOf(t: Theme) = if (t.always || when (Store.db.mode) { "Light" -> false; "Dark" -> true; else -> isSystemInDarkTheme() }) t.dark else t.light
+    Theme("Midnight", 0x2C3E96, 0x8FA0DD, 0x101736, 0x9DB0FF, Scene(false, 3f, 0x070B24 to 0x2B3A7C, listOf(0x33438A, 0x22306B, 0x141F4B, 0x0A1130), orb = Light(0.76f, 0.27f, 0.075f, 0xF3EFE0, 0.5f), stars = true)),
+    Theme("Onyx", 0x17171A, 0x8A8A92, 0x1D1D20, 0xF3F3F4, Scene(true, 7f, 0x0B0B0D to 0x1B1B20, listOf(0x3A3A42, 0x26262C, 0x4A4A54, 0x1D1D22, 0x0C0C0E), glow = Light(0.8f, 0.1f, 0.9f, 0x8A8A99, 0.35f))),
+    Theme("Ocean", 0x0A5CAD, 0x9CC6F5, 0x0B2A4A, 0x7CC4FF, Scene(true, 2f, 0x04264F to 0x0A5FA8, listOf(0x1279C4, 0x0A5AA0, 0x1C96CF, 0x07427F, 0x032A57), glow = Light(0.85f, 0.05f, 0.8f, 0x7FD8FF, 0.45f))),
+    Theme("Aurora", 0x5B2F9E, 0xC9B2F0, 0x241640, 0xB79CFF, Scene(true, 11f, 0x160B2E to 0x3A1C66, listOf(0x7A2FA0, 0x4A2A9A, 0x1F8F9E, 0x3A1F7A, 0x1A0F3D), glow = Light(0.7f, 0.2f, 0.7f, 0x57E0C0, 0.4f))),
+    Theme("Sunset", 0xB23A52, 0xF5B7AC, 0x3A1C36, 0xFF9E8A, Scene(false, 8f, 0x3B1A4A to 0xF0805A, listOf(0xC9546A, 0x8F3A63, 0x562652, 0x2A1536), orb = Light(0.74f, 0.42f, 0.09f, 0xFFE0A8, 0.65f))),
+    Theme("Forest", 0x1F6351, 0xA9D3BC, 0x12342C, 0x86D9B8, Scene(false, 14f, 0x1C4A43 to 0x8DB8A0, listOf(0x5C917D, 0x437A69, 0x23554A, 0x0E332D), orb = Light(0.78f, 0.26f, 0.06f, 0xF7F3DC, 0.45f))),
+    Theme("Desert", 0x9A4A22, 0xF0CDA6, 0x3B2316, 0xF2B27C, Scene(true, 5f, 0x7A3F24 to 0xE9AB6B, listOf(0xD98D4E, 0xB9683A, 0xE2A35F, 0x93492B, 0x5F2B1C), orb = Light(0.82f, 0.22f, 0.055f, 0xFFF0CF, 0.6f))),
+    Theme("Rose", 0xA93562, 0xF5BFD0, 0x431E2F, 0xFFA9C4, Scene(true, 9f, 0x7D2C4F to 0xE58BA3, listOf(0xD9708F, 0xB14A72, 0xEE9DB0, 0x8F3560, 0x5C1F44), glow = Light(0.8f, 0.05f, 0.8f, 0xFFE0DC, 0.5f))),
+    Theme("Jade", 0x0B6B57, 0xA6DCCB, 0x0D3229, 0x74E0C0, Scene(true, 12f, 0x06382F to 0x15846C, listOf(0x1F9E82, 0x0F6F5B, 0x46BFA0, 0x0A4D40, 0x053029), glow = Light(0.85f, 0.05f, 0.8f, 0xC8FFE6, 0.4f))),
+    Theme("Glacier", 0x2563A0, 0xB5D5EE, 0x16304A, 0x9CCBF5, Scene(false, 21f, 0x255A8C to 0x9CC3DF, listOf(0x7FAACB, 0x5D8FB9, 0x3A6D9E, 0x1A4670), orb = Light(0.78f, 0.25f, 0.06f, 0xFFFFFF, 0.55f))))
+val LocalTheme = staticCompositionLocalOf { Themes[0] }
+@Composable fun palOf(t: Theme) = if (when (Store.db.mode) { "Light" -> false; "Dark" -> true; else -> isSystemInDarkTheme() }) t.dark else t.light
 /** Is this colour light enough for dark status bar icons? */
 fun pale(c: Color) = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.52f
 val LocalPal = staticCompositionLocalOf { Themes[0].light }
@@ -82,13 +88,13 @@ val Prio = listOf(Color(0xFFE5352B), Color(0xFFF08A00), Color(0xFF2F6FED), Color
 fun onColor(c: Color) = if (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.52f) Color(0xFF141414) else Color.White
 
 @Composable fun Look(content: @Composable () -> Unit) {
-    val p = palOf(Themes.firstOrNull { it.name == Store.db.theme } ?: Themes[0])
+    val th = Themes.firstOrNull { it.name == Store.db.theme } ?: Themes[0]; val p = palOf(th)
     val s = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.ac, onPrimary = p.onAc, background = p.bg, surface = p.bg, onSurface = p.ink, onBackground = p.ink,
         surfaceContainerHigh = p.sheet, surfaceContainerHighest = p.soft, surfaceContainerLow = p.sheet, surfaceContainer = p.sheet, surfaceVariant = p.soft, onSurfaceVariant = p.mut, outline = p.mut, outlineVariant = p.line,
         primaryContainer = p.ac, onPrimaryContainer = p.onAc, secondaryContainer = p.soft, onSecondaryContainer = p.ink, tertiaryContainer = p.soft, onTertiaryContainer = p.ink, secondary = p.ink, onSecondary = p.bg)
     fun TextStyle.g() = copy(fontFamily = Geist)
     val t = Typography().run { copy(displayLarge.g(), displayMedium.g(), displaySmall.g(), headlineLarge.g(), headlineMedium.g(), headlineSmall.g(), titleLarge.g(), titleMedium.g(), titleSmall.g(), bodyLarge.g(), bodyMedium.g(), bodySmall.g(), labelLarge.g(), labelMedium.g(), labelSmall.g()) }
-    MaterialTheme(s, typography = t) { CompositionLocalProvider(LocalPal provides p, LocalContentColor provides p.ink, content = content) }
+    MaterialTheme(s, typography = t) { CompositionLocalProvider(LocalPal provides p, LocalTheme provides th, LocalContentColor provides p.ink, content = content) }
 }
 
 // ---- words ----
