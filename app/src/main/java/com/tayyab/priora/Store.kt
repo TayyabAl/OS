@@ -139,6 +139,15 @@ object Store {
     }
     fun deleteProject(id: String) = edit(listOf(Sync.cmd("project_delete", JSONObject().put("id", id)))) { d ->
         d.copy(projects = d.projects.filter { it.id != id }, sections = d.sections.filter { it.proj != id }, tasks = d.tasks.filter { it.proj != id }) }
+    /** A fresh copy with the same sections and tasks, for work that comes back. */
+    fun copyProject(from: String): String {
+        val p = project(from) ?: return from; val to = addProject("${p.name} copy", p.color); val secs = db.sections.filter { it.proj == from }.associate { it.id to it.copy(id = id(), proj = to) }
+        val old = db.tasks.filter { it.proj == from && !it.hist }.sortedBy { it.parent != null }; val ids = old.associate { it.id to id() }
+        val new = old.map { it.copy(id = ids.getValue(it.id), proj = to, sec = secs[it.sec]?.id, parent = it.parent?.let { x -> ids[x] }, done = false, doneAt = 0, day = null, at = System.currentTimeMillis(), sample = false) }
+        edit(secs.values.map { Sync.cmd("section_add", JSONObject().put("name", it.name).put("project_id", to), it.id) } + new.map(Sync::addTask)) { d ->
+            d.copy(projects = d.projects.map { if (it.id == to) it.copy(board = p.board, sort = p.sort) else it }, sections = d.sections + secs.values, tasks = d.tasks + new) }
+        return to
+    }
     fun addSection(proj: String, name: String) {
         val s = Section(id(), name, proj, (db.sections.maxOfOrNull { it.order } ?: 0) + 1)
         edit(listOf(Sync.cmd("section_add", JSONObject().put("name", name).put("project_id", proj), s.id))) { it.copy(sections = it.sections + s) }

@@ -32,7 +32,7 @@ object Alarms {
 
     /** Set the next alarms again from the tasks as they are now. */
     @Synchronized fun plan() {
-        val c = Store.app; val db = Store.db; val am = c.getSystemService(AlarmManager::class.java)
+        val c = Store.app; val db = Store.db; runCatching { TodayWidget.draw(c) }; val am = c.getSystemService(AlarmManager::class.java)
         val now = LocalDateTime.now(); val list = ArrayList<Pair<LocalDateTime, Intent>>()
         if (db.reminders) db.tasks.filter { !it.done && it.rem != null && it.time != null && it.due != null }.forEach { t ->
             val clock = t.clock ?: return@forEach; var at = t.on()!!.atTime(clock).minusMinutes(t.rem!!.toLong())

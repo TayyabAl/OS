@@ -42,7 +42,7 @@ class CoreTest {
         assertEquals("[2027-01-31, 2027-02-28, 2027-03-31, 2027-04-30]", m.toString())
     }
     @Test fun savedAndReadBack() {
-        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, queue = listOf("{}"))
+        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, theme = "Ocean", mode = "Dark", filters = listOf(Filter("F", "q", 1, "Done", "p")), queue = listOf("{}"))
         assertEquals(d, dbOf(JSONObject(d.json().toString())))
     }
     @Test fun events() {

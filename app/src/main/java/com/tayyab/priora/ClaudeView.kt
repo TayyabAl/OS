@@ -53,7 +53,7 @@ object Claude {
                 IcoBtn("refresh-cw", "Sync now") { Store.sync() } }
         } else {
             @Composable fun step(n: Int, title: String, text: String, body: @Composable () -> Unit = {}) = Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(28.dp).background(pal.ink, CircleShape), Alignment.Center) { Txt("$n", 14.sp, FontWeight.SemiBold, pal.onInk) }; Column(Modifier.weight(1f)) { Txt(title, 16.sp, FontWeight.SemiBold); Txt(text, 15.sp, c = pal.mut); body() } }
+                Box(Modifier.size(28.dp).background(pal.ac, CircleShape), Alignment.Center) { Txt("$n", 14.sp, FontWeight.SemiBold, pal.onAc) }; Column(Modifier.weight(1f)) { Txt(title, 16.sp, FontWeight.SemiBold); Txt(text, 15.sp, c = pal.mut); body() } }
             Spacer(Modifier.height(10.dp))
             step(1, "Open Todoist's developer page", "Sign in with your free account and copy the API token there.") { Btn2("Open the page", Modifier.padding(top = 10.dp), "link") { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://app.todoist.com/app/settings/integrations/developer"))) } } }
             step(2, "Paste the token here", "It is kept encrypted on this phone and is only sent to Todoist.") {

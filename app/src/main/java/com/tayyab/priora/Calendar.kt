@@ -71,7 +71,7 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
             IcoBtn("chevron-left", "Previous ${mode.lowercase()}") { step(-1) }; IcoBtn("chevron-right", "Next ${mode.lowercase()}") { step(1) }
         }
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().background(pal.soft, RoundedCornerShape(12.dp)).padding(3.dp)) {
-            for (m in listOf("Month", "Week", "Day")) Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(if (m == mode) pal.ink else Color.Transparent).clickable { nav.calMode = m }, Alignment.Center) { Txt(m, 14.sp, FontWeight.Medium, if (m == mode) pal.onInk else pal.ink) } }
+            for (m in listOf("Month", "Week", "Day")) Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(if (m == mode) pal.ac else Color.Transparent).clickable { nav.calMode = m }, Alignment.Center) { Txt(m, 14.sp, FontWeight.Medium, if (m == mode) pal.onAc else pal.ink) } }
         if (mode == "Month") {
             val base = remember { YearMonth.of(2020, 1) }; val at = ChronoUnit.MONTHS.between(base, YearMonth.from(day)).toInt()
             val pager = rememberPagerState(at) { 600 }
@@ -98,7 +98,7 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
         for (w in 0 until weeks) Row { for (i in 0..6) {
             val d = first.plusDays(w * 7L + i); val sel = d == nav.day; val inM = YearMonth.from(d) == m; val l = per[d].orEmpty(); val ev = events.filter { it.on(d) }
             Column(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(12.dp)).background(if (sel) pal.soft else pal.bg).clickable { nav.day = d }.padding(horizontal = 4.dp, vertical = 4.dp).semantics(true) { contentDescription = "${fmt(d, "d MMMM")}, ${plural(l.size, "task")}" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(28.dp).background(if (d == now) pal.ink else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 15.sp, if (sel || d == now) FontWeight.SemiBold else FontWeight.Normal, if (d == now) pal.onInk else if (inM) pal.ink else pal.mut.copy(alpha = .55f)) }
+                Box(Modifier.size(28.dp).background(if (d == now) pal.ac else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 15.sp, if (sel || d == now) FontWeight.SemiBold else FontWeight.Normal, if (d == now) pal.onAc else if (inM) pal.ink else pal.mut.copy(alpha = .55f)) }
                 Column(Modifier.padding(top = 3.dp).fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
                     ev.take(1).forEach { Box(Modifier.fillMaxWidth().height(5.dp).background(Color(it.color).copy(alpha = .45f), RoundedCornerShape(3.dp))) }
                     l.take(4 - minOf(ev.size, 1)).forEach { Box(Modifier.fillMaxWidth().height(5.dp).background(taskColor(it).copy(alpha = if (it.done || !inM) .3f else 1f), RoundedCornerShape(3.dp))) } }
@@ -124,7 +124,7 @@ private class Block(val from: Int, val to: Int, val task: Task?, val event: Even
     LaunchedEffect(days) { scroll.scrollTo(with(dens) { (hour * ((minOf(firstTimed ?: 8, if (now in days) LocalTime.now().hour else 8) - 1).coerceAtLeast(0))).roundToPx() }) }
     Column(Modifier.fillMaxSize()) {
         if (!wide) Row(Modifier.padding(start = 44.dp, end = 8.dp)) { days.forEach { d -> Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { nav.day = d; nav.calMode = "Day" }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Txt(fmt(d, "EEE"), 13.sp, c = pal.mut, max = 1); Box(Modifier.size(28.dp).background(if (d == now) pal.ink else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 14.sp, FontWeight.SemiBold, if (d == now) pal.onInk else pal.ink) } } } }
+            Txt(fmt(d, "EEE"), 13.sp, c = pal.mut, max = 1); Box(Modifier.size(28.dp).background(if (d == now) pal.ac else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 14.sp, FontWeight.SemiBold, if (d == now) pal.onAc else pal.ink) } } } }
         Row(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(start = if (wide) 0.dp else 44.dp, end = 8.dp, bottom = 6.dp)) { days.forEach { d ->
             val l = tasksOn(d, db.tasks).filter { it.time == null }; val e = events.filter { it.on(d) && it.allDay }
             Column(Modifier.weight(1f).padding(horizontal = 1.dp), Arrangement.spacedBy(2.dp)) {

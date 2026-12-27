@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,7 +66,9 @@ var step by mutableIntStateOf(0)
         Txt("What should we call you?", 30.sp, FontWeight.SemiBold, m = Modifier.padding(top = 36.dp, bottom = 20.dp), lh = 35.sp); Field(name, { name = it }, "Your name")
         for ((i, a, b) in listOf(Triple("notebook-pen", "Type it as you say it", "\"Call Ali tomorrow 5pm p1\" or \"Ali ko call kal 5 baje\""), Triple("bell", "Reminders that ring", "Even without internet. Android will ask you to allow them."), Triple("sparkles", "Claude can add tasks", "Connect it later from the Claude tab. It is free.")))
             Row(Modifier.padding(top = 24.dp), Arrangement.spacedBy(16.dp)) { Ico(i, 24.dp); Column { Txt(a, 16.sp, FontWeight.SemiBold); Txt(b, 15.sp, c = pal.mut) } }
-        Btn("Start", Modifier.fillMaxWidth().padding(top = 36.dp)) { sample = false; go() }; Btn2("Look around with sample tasks", Modifier.fillMaxWidth().padding(top = 10.dp)) { sample = true; go() }
+        Txt("Pick your look", 16.sp, FontWeight.SemiBold, m = Modifier.padding(top = 28.dp, bottom = 12.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) { Themes.forEach { Mini(it, 128.dp, Modifier.width(124.dp)) } }
+        Btn("Start", Modifier.fillMaxWidth().padding(top = 28.dp)) { sample = false; go() }; Btn2("Look around with sample tasks", Modifier.fillMaxWidth().padding(top = 10.dp)) { sample = true; go() }
     }
 }
 

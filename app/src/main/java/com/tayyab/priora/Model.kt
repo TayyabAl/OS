@@ -42,6 +42,9 @@ data class Project(
 
 data class Section(val id: String, val name: String, val proj: String, val order: Long = 0)
 
+/** A search the user keeps. */
+data class Filter(val name: String, val q: String = "", val p: Int = 0, val w: String = "", val proj: String = "")
+
 data class Db(
     val tasks: List<Task> = emptyList(),
     val projects: List<Project> = emptyList(),
@@ -52,6 +55,10 @@ data class Db(
     val reminders: Boolean = true,
     val morning: Boolean = true,
     val phoneCal: Boolean = false,
+    val theme: String = "Ink",
+    /** "Auto" follows the phone, or "Light" or "Dark". */
+    val mode: String = "Auto",
+    val filters: List<Filter> = emptyList(),
     val inbox: String? = null,
     val syncToken: String = "*",
     val lastSync: Long = 0,
@@ -101,6 +108,8 @@ fun Db.json(forBackup: Boolean = false) = JSONObject().apply {
     }))
     put("name", name); put("goal", goal); put("welcomed", welcomed); put("reminders", reminders)
     put("morning", morning); put("phoneCal", phoneCal)
+    put("theme", theme); put("mode", mode)
+    put("filters", JSONArray(filters.map { JSONObject().put("name", it.name).put("q", it.q).put("p", it.p).put("w", it.w).put("proj", it.proj) }))
     if (!forBackup) {
         put("inbox", inbox); put("syncToken", syncToken); put("lastSync", lastSync); put("queue", JSONArray(queue))
     }
@@ -114,6 +123,7 @@ fun dbOf(o: JSONObject) = Db(
     },
     o.optJSONArray("sections").objects().map { Section(it.getString("id"), it.getString("name"), it.getString("proj"), it.optLong("order")) },
     o.optString("name"), o.optInt("goal", 5), o.optBoolean("welcomed"), o.optBoolean("reminders", true),
-    o.optBoolean("morning", true), o.optBoolean("phoneCal"), o.s("inbox"), o.optString("syncToken", "*").ifEmpty { "*" },
+    o.optBoolean("morning", true), o.optBoolean("phoneCal"), o.optString("theme", "Ink"), o.optString("mode", "Auto"),
+    o.optJSONArray("filters").objects().map { Filter(it.getString("name"), it.optString("q"), it.optInt("p"), it.optString("w"), it.optString("proj")) }, o.s("inbox"), o.optString("syncToken", "*").ifEmpty { "*" },
     o.optLong("lastSync"), o.optJSONArray("queue").strings()
 )

@@ -48,6 +48,7 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.don
                 Column(Modifier.weight(1f)) { Txt(p.name, 16.sp, FontWeight.Medium, max = 1); Txt((if (all.isEmpty()) "No tasks yet" else if (left == 0) "All done" else plural(left, "task") + " left") + if (late > 0) ", $late overdue" else "", 13.sp, c = pal.mut)
                     if (all.isNotEmpty()) Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(5.dp).background(pal.line, RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxWidth(d / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(3.dp))) } }
             } }
+        if (db.filters.isNotEmpty()) item { Head("Filters"); db.filters.forEach { x -> Row(Modifier.fillMaxWidth().clickable { nav.go("filter", x.name) }.heightIn(min = 52.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico("search", 20.dp, pal.mut); Txt(x.name, 16.sp, m = Modifier.weight(1f)); Ico("chevron-right", 18.dp, pal.mut) } } }
         val labels = db.tasks.filter { !it.done }.flatMap { it.labels }.groupingBy { it }.eachCount().toSortedMap()
         if (labels.isNotEmpty()) item { Head("Tags"); FlowRow(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { labels.forEach { (l, n) -> Chip("$l  $n", icon = "tag") { nav.go("label", l) } } } }
     }
@@ -84,7 +85,7 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.don
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
         Top(p.name, nav) {
             IcoBtn(if (p.board) "list" else "columns-3", if (p.board) "Show as list" else "Show as board") { Store.changeProject(id) { it.copy(board = !it.board) } }
-            Menu("ellipsis", "Project options", listOf<Pair<String, () -> Unit>>("New section" to { sec = true }, "Edit name and color" to { edit = true }) + listOf("Smart", "Priority", "Name", "Newest", "My order").filter { it != p.sort }.map { s -> "Sort: $s" to { Store.changeProject(id) { it.copy(sort = s) } } } + ("Delete project" to { del = true }))
+            Menu("ellipsis", "Project options", listOf<Pair<String, () -> Unit>>("New section" to { sec = true }, "Edit name and color" to { edit = true }, "Copy project" to { val n = Store.copyProject(id); nav.back(); nav.go("project", n); Store.toast = Store.Toast("Copied, with every task open again") }) + listOf("Smart", "Priority", "Name", "Newest", "My order").filter { it != p.sort }.map { s -> "Sort: $s" to { Store.changeProject(id) { it.copy(sort = s) } } } + ("Delete project" to { del = true }))
         }
         if (all.isNotEmpty()) Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { Txt("${done.size} of ${all.size} done", 14.sp, c = pal.mut); Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).background(pal.line, RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxWidth(done.size / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(4.dp))) } }
         if (p.board) LazyRow(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -102,9 +103,10 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.don
     }
 }
 
-@Composable fun Search(nav: Nav, pad: PaddingValues) {
-    var q by remember { mutableStateOf("") }; var p by remember { mutableStateOf<Int?>(null) }; var w by remember { mutableStateOf<String?>(null) }; var proj by remember { mutableStateOf<String?>(null) }
-    val f = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { f.requestFocus() } }
+@Composable fun Search(nav: Nav, pad: PaddingValues, start: Filter? = null) {
+    var q by remember { mutableStateOf(start?.q ?: "") }; var p by remember { mutableStateOf(start?.p?.takeIf { it > 0 }) }; var w by remember { mutableStateOf(start?.w?.ifEmpty { null }) }; var proj by remember { mutableStateOf(start?.proj?.ifEmpty { null }) }; var keep by remember { mutableStateOf(false) }
+    if (keep) AskName("Save this filter", "Filter name", { keep = false }, start?.name ?: "") { n -> Store.edit { d -> d.copy(filters = d.filters.filter { it.name != n } + Filter(n, q.trim(), p ?: 0, w ?: "", proj ?: "")) }; Store.toast = Store.Toast("Saved. It is in Projects, under Filters") }
+    val f = remember { FocusRequester() }; LaunchedEffect(Unit) { if (start == null) runCatching { f.requestFocus() } }
     val now = LocalDate.now(); val any = q.isNotBlank() || p != null || w != null || proj != null
     val l = if (!any) emptyList() else Store.db.tasks.filter { t -> !t.hist && q.trim().lowercase().split(" ").all { x -> x in (t.t + " " + t.note + " " + t.place + " " + t.labels.joinToString(" ") { "@$it" } + " " + (Store.project(t.proj)?.name ?: "inbox")).lowercase() } && (p == null || t.p == p) && (proj == null || t.proj == proj) && when (w) { "Overdue" -> t.late(now); "Events" -> t.meets; "Next 7 days" -> !t.done && t.on(now) != null && t.on(now)!! in now..now.plusDays(6); "No date" -> !t.done && t.due == null; "Done" -> t.done; else -> true } }.sortedWith(compareBy<Task> { it.done }.then(smart))
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
@@ -113,6 +115,6 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.tasks.filter { !it.don
             for (s in listOf("Overdue", "Next 7 days", "Events", "No date", "Done")) Chip(s, w == s) { w = if (w == s) null else s }
             for (n in 1..3) Chip("Priority $n", p == n, "flag", if (p == n) null else Prio[n - 1]) { p = if (p == n) null else n }
             Store.db.projects.forEach { x -> Chip(x.name, proj == x.id) { proj = if (proj == x.id) null else x.id } } }
-        LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { if (any && l.isEmpty()) item { Empty("No task matches", "Try fewer words, or turn off a filter.") }; if (any && l.isNotEmpty()) item { Txt(plural(l.size, "task"), 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }; tasks("q", l, nav) }
+        LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { if (any && l.isEmpty()) item { Empty("No task matches", "Try fewer words, or turn off a filter.") }; if (any && l.isNotEmpty()) item { Row(Modifier.padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) { Txt(plural(l.size, "task"), 14.sp, c = pal.mut, m = Modifier.weight(1f)); if (start != null) Lnk("Delete filter", c = pal.mut) { nav.back(); Store.edit { d -> d.copy(filters = d.filters.filter { it.name != start.name }) } }; Lnk("Save filter") { keep = true } } }; tasks("q", l, nav) }
     }
 }

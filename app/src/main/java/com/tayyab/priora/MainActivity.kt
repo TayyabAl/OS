@@ -17,7 +17,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,8 +54,10 @@ class MainActivity : ComponentActivity() {
     private val nav = Nav()
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); if (b == null) take(intent)
-        setContent { Look { val dark = isSystemInDarkTheme(); val onInk = !Store.db.welcomed && step == 0
-            LaunchedEffect(dark, onInk) { val s = if (dark || onInk) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0); enableEdgeToEdge(s, s) }
+        setContent { Look { val first = !Store.db.welcomed && step == 0
+            val top = if (first) Color.Black else if (Store.db.welcomed && nav.here.name == "home") pal.head else pal.bg; val low = if (first) Color.Black else pal.bg
+            fun bar(c: Color) = if (pale(c)) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
+            LaunchedEffect(top, low) { enableEdgeToEdge(bar(top), bar(low)) }
             Surface(Modifier.fillMaxSize(), color = pal.bg) { if (Store.db.welcomed) Main(nav) else Welcome() } } }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); take(i) }
@@ -75,14 +76,14 @@ class MainActivity : ComponentActivity() {
     val pad = PaddingValues(top = sys.calculateTopPadding(), bottom = sys.calculateBottomPadding() + if (bar) 156.dp else 24.dp)
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(nav.here, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }, label = "place") { p -> Box(Modifier.fillMaxSize().background(pal.bg)) { when (p.name) {
-            "home" -> Home(nav, pad); "calendar" -> Calendar(nav, pad); "projects" -> Projects(nav, pad); "claude" -> ClaudeView(nav, pad); "me" -> Me(nav, pad); "search" -> Search(nav, pad)
+            "home" -> Home(nav, pad); "calendar" -> Calendar(nav, pad); "projects" -> Projects(nav, pad); "claude" -> ClaudeView(nav, pad); "me" -> Me(nav, pad); "themes" -> ThemesView(nav, pad); "filter" -> Search(nav, pad, Store.db.filters.firstOrNull { it.name == p.id }); "search" -> Search(nav, pad)
             "list" -> SmartList(p.id, nav, pad); "label" -> LabelList(p.id, nav, pad); "project" -> ProjectView(p.id, nav, pad); "task" -> TaskView(p.id, nav, pad) } } }
         Column(Modifier.align(Alignment.BottomCenter)) {
             Note()
             if (bar) {
-                if (nav.root != "claude" && nav.here.name != "me") Box(Modifier.align(Alignment.End).padding(end = 18.dp, bottom = 14.dp).size(60.dp).clip(RoundedCornerShape(19.dp)).background(pal.ink).clickable(role = Role.Button) { nav.plus() }, Alignment.Center) { Ico("plus", 28.dp, pal.onInk, label = "Add task") }
+                if (nav.root != "claude" && nav.here.name !in listOf("me", "themes")) Box(Modifier.align(Alignment.End).padding(end = 18.dp, bottom = 14.dp).size(60.dp).clip(RoundedCornerShape(19.dp)).background(pal.ac).clickable(role = Role.Button) { nav.plus() }, Alignment.Center) { Ico("plus", 28.dp, pal.onAc, label = "Add task") }
                 Column(Modifier.background(pal.bg)) { Rule(); Row(Modifier.fillMaxWidth().padding(bottom = sys.calculateBottomPadding())) { for ((id, n, i) in listOf(Triple("home", "Home", "house"), Triple("calendar", "Calendar", "calendar-days"), Triple("projects", "Projects", "folder"), Triple("claude", "Claude", "sparkles"))) { val on = nav.root == id
-                    Column(Modifier.weight(1f).clickable(role = Role.Tab) { nav.tab(id) }.semantics { selected = on }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) { Ico(i, 24.dp, if (on) pal.ink else pal.mut); Txt(n, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) pal.ink else pal.mut, Modifier.padding(top = 3.dp)) } } } }
+                    Column(Modifier.weight(1f).clickable(role = Role.Tab) { nav.tab(id) }.semantics { selected = on }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) { Ico(i, 24.dp, if (on) pal.ac else pal.mut); Txt(n, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) pal.ac else pal.mut, Modifier.padding(top = 3.dp)) } } } }
             }
         }
         nav.draft?.let { key(it) { QuickAdd(it, { x -> nav.draft = x }) { nav.draft = null } } }

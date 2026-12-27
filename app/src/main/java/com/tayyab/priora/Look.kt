@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -44,10 +45,25 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-data class Pal(val bg: Color, val ink: Color, val mut: Color, val line: Color, val soft: Color, val sheet: Color, val onInk: Color, val dark: Boolean)
-private val Day = Pal(Color(0xFFFFFFFF), Color(0xFF141414), Color(0xFF6A6A70), Color(0xFFEBEBED), Color(0xFFF4F4F5), Color(0xFFFFFFFF), Color.White, false)
-private val Night = Pal(Color(0xFF121213), Color(0xFFF3F3F4), Color(0xFFA1A1A8), Color(0xFF29292C), Color(0xFF1E1E20), Color(0xFF1A1A1C), Color(0xFF141414), true)
-val LocalPal = staticCompositionLocalOf { Day }
+/** [head] is the field behind the top of Home, [ac] the colour of buttons and whatever is chosen. */
+data class Pal(val bg: Color, val ink: Color, val mut: Color, val line: Color, val soft: Color, val sheet: Color, val head: Color, val onHead: Color, val ac: Color, val onAc: Color, val dark: Boolean)
+
+class Theme(val name: String, private val head: Long, private val ac: Long, private val tint: Long, private val night: Long, private val acNight: Long, val always: Boolean = false) {
+    val light: Pal get() { val t = Color(0xFF000000 or tint); val h = Color(0xFF000000 or head); val white = Color.White
+        return Pal(lerp(white, t, .10f), Color(0xFF141416), lerp(Color(0xFF66666C), t, .10f), lerp(Color(0xFFECECEE), t, .16f), lerp(Color(0xFFF5F5F6), t, .14f), lerp(white, t, .04f), h, onColor(h), Color(0xFF000000 or ac), onColor(Color(0xFF000000 or ac)), false) }
+    val dark: Pal get() { val n = Color(0xFF000000 or night); val a = Color(0xFF000000 or acNight)
+        return Pal(lerp(Color(0xFF111112), n, .30f), Color(0xFFF3F3F5), lerp(Color(0xFFA3A3AA), a, .12f), lerp(Color(0xFF2B2B2E), n, .55f), lerp(Color(0xFF1F1F21), n, .50f), lerp(Color(0xFF1B1B1D), n, .45f), n, Color.White, a, onColor(a), true) }
+}
+val Themes = listOf(
+    Theme("Ink", 0x141414, 0x141414, 0xFFFFFF, 0x1E1E20, 0xF3F3F4), Theme("Ocean", 0x0B2F5B, 0x0F5FC2, 0x9CC6F5, 0x0E2A4C, 0x7DB8FF),
+    Theme("Forest", 0x12392B, 0x1B6B4A, 0xA9D3BC, 0x12342A, 0x7FD6A8), Theme("Plum", 0x3A1846, 0x7C3392, 0xD9B8E6, 0x331A3D, 0xDD9FF0),
+    Theme("Ember", 0x4A160E, 0xC23A1E, 0xF3BFB0, 0x42170F, 0xFF9A7D), Theme("Midnight", 0x131B3A, 0x8FB0FF, 0x131B3A, 0x131B3A, 0x8FB0FF, true),
+    Theme("Sky", 0xBFE1FF, 0x1C5DB0, 0xBFE1FF, 0x16324C, 0xA5D3FF), Theme("Rose", 0xFAD0DB, 0xB02F5C, 0xFAD0DB, 0x47202E, 0xFFAFC6),
+    Theme("Sand", 0xEBDCC2, 0x7A4E22, 0xEBDCC2, 0x3A2D1C, 0xE9C79A), Theme("Mint", 0xBDEBDA, 0x0E6B55, 0xBDEBDA, 0x12382F, 0x8FE3C8))
+@Composable fun palOf(t: Theme) = if (t.always || when (Store.db.mode) { "Light" -> false; "Dark" -> true; else -> isSystemInDarkTheme() }) t.dark else t.light
+/** Is this colour light enough for dark status bar icons? */
+fun pale(c: Color) = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.52f
+val LocalPal = staticCompositionLocalOf { Themes[0].light }
 val pal: Pal @Composable get() = LocalPal.current
 
 val Geist = FontFamily(Font(R.font.geist_regular, FontWeight.Normal), Font(R.font.geist_medium, FontWeight.Medium), Font(R.font.geist_semibold, FontWeight.SemiBold))
@@ -66,10 +82,10 @@ val Prio = listOf(Color(0xFFE5352B), Color(0xFFF08A00), Color(0xFF2F6FED), Color
 fun onColor(c: Color) = if (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.52f) Color(0xFF141414) else Color.White
 
 @Composable fun Look(content: @Composable () -> Unit) {
-    val p = if (isSystemInDarkTheme()) Night else Day
-    val s = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.ink, onPrimary = p.onInk, background = p.bg, surface = p.bg, onSurface = p.ink, onBackground = p.ink,
+    val p = palOf(Themes.firstOrNull { it.name == Store.db.theme } ?: Themes[0])
+    val s = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.ac, onPrimary = p.onAc, background = p.bg, surface = p.bg, onSurface = p.ink, onBackground = p.ink,
         surfaceContainerHigh = p.sheet, surfaceContainerHighest = p.soft, surfaceContainerLow = p.sheet, surfaceContainer = p.sheet, surfaceVariant = p.soft, onSurfaceVariant = p.mut, outline = p.mut, outlineVariant = p.line,
-        primaryContainer = p.ink, onPrimaryContainer = p.onInk, secondaryContainer = p.soft, onSecondaryContainer = p.ink, tertiaryContainer = p.soft, onTertiaryContainer = p.ink, secondary = p.ink, onSecondary = p.onInk)
+        primaryContainer = p.ac, onPrimaryContainer = p.onAc, secondaryContainer = p.soft, onSecondaryContainer = p.ink, tertiaryContainer = p.soft, onTertiaryContainer = p.ink, secondary = p.ink, onSecondary = p.bg)
     fun TextStyle.g() = copy(fontFamily = Geist)
     val t = Typography().run { copy(displayLarge.g(), displayMedium.g(), displaySmall.g(), headlineLarge.g(), headlineMedium.g(), headlineSmall.g(), titleLarge.g(), titleMedium.g(), titleSmall.g(), bodyLarge.g(), bodyMedium.g(), bodySmall.g(), labelLarge.g(), labelMedium.g(), labelSmall.g()) }
     MaterialTheme(s, typography = t) { CompositionLocalProvider(LocalPal provides p, LocalContentColor provides p.ink, content = content) }
@@ -101,16 +117,16 @@ fun sorter(s: String): Comparator<Task> = when (s) {
     Text(s, m, c, size, fontWeight = w, fontFamily = Geist, maxLines = max, overflow = TextOverflow.Ellipsis, lineHeight = lh, letterSpacing = 0.sp, textDecoration = if (strike) TextDecoration.LineThrough else null)
 @Composable fun Ico(n: String, size: Dp = 22.dp, c: Color = pal.ink, m: Modifier = Modifier, label: String? = null) = Icon(Ic[n], label, m.size(size), c)
 @Composable fun IcoBtn(n: String, label: String, c: Color = pal.ink, m: Modifier = Modifier, on: () -> Unit) = Box(m.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = on), Alignment.Center) { Ico(n, 22.dp, c, label = label) }
-@Composable fun Btn(s: String, m: Modifier = Modifier, enabled: Boolean = true, bg: Color = pal.ink, fg: Color = pal.onInk, on: () -> Unit) =
+@Composable fun Btn(s: String, m: Modifier = Modifier, enabled: Boolean = true, bg: Color = pal.ac, fg: Color = pal.onAc, on: () -> Unit) =
     Button(on, m.heightIn(min = 52.dp), enabled, RoundedCornerShape(14.dp), ButtonDefaults.buttonColors(bg, fg, pal.soft, pal.mut), elevation = null) { Text(s, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = Geist) }
 @Composable fun Btn2(s: String, m: Modifier = Modifier, icon: String? = null, c: Color = pal.ink, on: () -> Unit) =
     OutlinedButton(on, m.heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, pal.line), colors = ButtonDefaults.outlinedButtonColors(contentColor = c), contentPadding = PaddingValues(horizontal = 16.dp)) {
         if (icon != null) { Ico(icon, 18.dp, c); Spacer(Modifier.width(8.dp)) }; Text(s, fontSize = 15.sp, fontWeight = FontWeight.Medium, fontFamily = Geist, maxLines = 1) }
-@Composable fun Lnk(s: String, m: Modifier = Modifier, c: Color = pal.ink, on: () -> Unit) = Box(m.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = on).padding(horizontal = 8.dp), Alignment.Center) { Txt(s, 14.sp, FontWeight.SemiBold, c) }
+@Composable fun Lnk(s: String, m: Modifier = Modifier, c: Color = pal.ac, on: () -> Unit) = Box(m.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = on).padding(horizontal = 8.dp), Alignment.Center) { Txt(s, 14.sp, FontWeight.SemiBold, c) }
 @Composable fun Chip(s: String, on: Boolean = false, icon: String? = null, tint: Color? = null, m: Modifier = Modifier, click: () -> Unit) {
-    val bg by animateColorAsState(if (on) pal.ink else pal.soft, label = "chip")
+    val bg by animateColorAsState(if (on) pal.ac else pal.soft, label = "chip")
     Row(m.height(40.dp).clip(RoundedCornerShape(20.dp)).background(bg).clickable(role = Role.Button, onClick = click).padding(horizontal = 14.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
-        if (icon != null) Ico(icon, 17.dp, tint ?: if (on) pal.onInk else pal.ink); Txt(s, 14.sp, FontWeight.Medium, if (on) pal.onInk else pal.ink, max = 1) }
+        if (icon != null) Ico(icon, 17.dp, tint ?: if (on) pal.onAc else pal.ink); Txt(s, 14.sp, FontWeight.Medium, if (on) pal.onAc else pal.ink, max = 1) }
 }
 @Composable fun Head(s: String, n: Int? = null, m: Modifier = Modifier, c: Color = pal.ink, right: @Composable RowScope.() -> Unit = {}) =
     Row(m.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {

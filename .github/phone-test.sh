@@ -49,7 +49,10 @@ back; tap "Complete Buy groceries"; tap "Undo"; shot 14-undone; see "Buy groceri
 tap "Claude"; see "API token"; shot 15-claude
 # a wrong token must be refused by the real Todoist, in plain words
 adb shell input swipe 540 1700 540 900; tap "API token"; typ "0123456789abcdef0123456789abcdef01234567"; back; tap "Connect"; see "did not accept this token"; shot 16-wrong-token
-tap "Home"; tap "You and settings"; see "Daily goal"; shot 17-me; back
+tap "Home"; tap "Themes"; see "Ocean theme"; shot 16b-themes
+for n in Ocean Forest Plum; do tap "$n theme"; done; back; shot 16c-plum; tap "Themes"; tap "Ocean theme"; back; shot 16d-ocean
+tap "Themes"; adb shell input swipe 540 1700 540 700; sleep 1; tap "Rose theme"; back; shot 16e-rose; tap "Themes"; adb shell input swipe 540 1700 540 700; sleep 1; tap "Midnight theme"; back; shot 16f-midnight; tap "Calendar"; shot 16g-midnight-cal; tap "Home"; tap "Themes"; tap "Ink theme"; back
+tap "You and settings"; see "Daily goal"; shot 17-me; back
 tap "Search"; typ "dentist"; see "Dentist"; shot 18-search; back; back
 adb shell cmd uimode night yes; sleep 2; adb shell am start -n $P/.MainActivity; sleep 2; see "Good "; shot 19-dark; tap "Calendar"; shot 20-dark-cal; adb shell cmd uimode night no; sleep 2
 
