@@ -40,6 +40,8 @@ object Alarms {
         }
         if (db.morning && db.welcomed) for (i in 0L..6L) LocalDate.now().plusDays(i).atTime(LocalTime.of(8, 0)).let {
             if (it > now) list += it to Intent(c, AlarmReceiver::class.java).putExtra("morning", true) }
+        if (db.evening && db.welcomed) for (i in 0L..6L) LocalDate.now().plusDays(i).atTime(LocalTime.of(21, 0)).let { if (it > now) list += it to Intent(c, AlarmReceiver::class.java).putExtra("evening", true) }
+        if (db.reminders) db.habits.filter { it.time.isNotEmpty() }.forEach { h -> val t = LocalTime.parse(h.time); (0L..7L).map { LocalDate.now().plusDays(it) }.firstOrNull { Habits.due(h, it) && it.atTime(t) > now }?.let { list += it.atTime(t) to Intent(c, AlarmReceiver::class.java).putExtra("habit", h.id) } }
         db.focus.takeIf { it.phase.isNotEmpty() && it.end > 0 }?.let { list += LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.end), ZoneId.systemDefault()) to Intent(c, AlarmReceiver::class.java).putExtra("focus", true) }
         val next = upcoming(db); if (next != null) list += LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(next.at + 500), ZoneId.systemDefault()) to Intent(c, AlarmReceiver::class.java).putExtra("next", true)
         runCatching { pinned(c, db, next) }
@@ -82,9 +84,12 @@ class AlarmReceiver : BroadcastReceiver() {
             val open = db.todo.filter { !it.done && it.parent == null && it.due != null }
             val all = open.filter { it.on() == today }.sortedWith(smart); val now = all.filter { !it.meets }; val meet = all.filter { it.meets }; val late = open.count { it.late() }
             val say = listOfNotNull(meet.size.takeIf { it > 0 }?.let { plural(it, "event") }, now.size.takeIf { it > 0 }?.let { plural(it, "task") }, late.takeIf { it > 0 }?.let { "$it overdue" })
-            if (say.isNotEmpty()) Alarms.show(c, 1, "Your day", say.joinToString(", ") + (all.firstOrNull()?.let { ". First: ${it.t}" } ?: ""), null)
+            if (say.isNotEmpty()) Alarms.show(c, 1, "Your day", say.joinToString(", ") + (all.firstOrNull()?.let { ". First: ${it.t}" } ?: ""), null, "review")
             Alarms.plan(); return
         }
+        if (i.getBooleanExtra("evening", false)) { val left = db.todo.count { !it.done && it.parent == null && !it.meets && (it.on() == today || it.late() || it.day == today.toString()) }; val done = db.todo.count { it.done && it.parent == null && dayOf(it.doneAt) == today }
+            if (left + done > 0) Alarms.show(c, 4, "Close the day", "$done done, $left left. A minute now makes tomorrow lighter.", null, "review"); Alarms.plan(); return }
+        i.getStringExtra("habit")?.let { id -> db.habits.firstOrNull { it.id == id }?.let { h -> if (!Habits.met(h, today)) Alarms.show(c, h.id.hashCode(), h.name, Habits.streak(h, today).let { if (it > 0) "${plural(it, "day")} in a row so far" else "Start today" }, null, "habits") }; Alarms.plan(); return }
         if (i.getBooleanExtra("focus", false)) { if (!Focus.check()) Alarms.plan(); return }
         if (i.getBooleanExtra("next", false)) { Alarms.plan(); return }
         val t = Store.task(i.getStringExtra("id")) ?: return

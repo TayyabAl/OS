@@ -1,5 +1,6 @@
 package com.tayyab.priora
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,8 @@ import java.time.LocalTime
         Txt((if (hr < 5) "Good night" else if (hr < 12) "Good morning" else if (hr < 17) "Good afternoon" else "Good evening") + (if (n.isEmpty()) "" else ", $n") + ". " + (if (today.isEmpty() && late.isEmpty()) (if (done.isEmpty()) "Nothing is planned yet." else "Everything is done.") else listOfNotNull(today.count { it.meets }.takeIf { it > 0 }?.let { plural(it, "event") }, today.count { !it.meets }.takeIf { it > 0 }?.let { plural(it, "task") }, late.size.takeIf { it > 0 }?.let { "$it overdue" }).joinToString(", ") + "."), 15.sp, c = pal.onWall.copy(alpha = .8f), m = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp))
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
         item("next") { NextCard(nav) }
+        item("habits") { HabitRow(nav) }
+        if (LocalTime.now().hour >= 20 && db.evening && (today.isNotEmpty() || done.isNotEmpty())) item("eve") { Card { Row(Modifier.fillMaxWidth().clickable { nav.go("review") }.padding(horizontal = 16.dp, vertical = 9.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Ico("moon", 22.dp, pal.ac); Column(Modifier.weight(1f)) { Txt("Close the day", 16.sp, FontWeight.SemiBold); Txt("See what is done and move the rest", 14.sp, c = pal.mut) }; Ico("chevron-right", 18.dp, pal.mut) } } }
         item("sample") { SampleBar() }
         if (late.isNotEmpty()) {
             item("lh") { Head("Overdue", late.size, Modifier.animateItem()) { Lnk("Move all to today") { val b = late.associateBy { it.id }; late.forEach { t -> Store.change(t.id) { it.copy(due = key) } }

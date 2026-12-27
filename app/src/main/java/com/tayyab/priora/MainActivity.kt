@@ -39,14 +39,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** Pages that lie on the wallpaper. */
-val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk")
+val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk", "habits", "notes", "review")
 val Tabs = listOf(Triple("home", "My Day", "sun"), Triple("calendar", "Calendar", "calendar-days"), Triple("projects", "Lists", "list-checks"), Triple("focus", "Focus", "timer"), Triple("more", "More", "ellipsis"))
 
 data class Place(val name: String, val id: String = "")
 
 /** Where the user is. The first place is a tab, the others lie on top of it. */
 class Nav {
-    val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("List"); var focusTab by mutableStateOf("Focus"); var draft by mutableStateOf<Draft?>(null)
+    val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("List"); var focusTab by mutableStateOf("Focus"); var notesTab by mutableStateOf("Notes"); var draft by mutableStateOf<Draft?>(null)
     val here get() = stack.last(); val root get() = stack.first().name
     fun go(n: String, id: String = "") { if (here != Place(n, id)) stack += Place(n, id) }
     fun tab(n: String) { stack.clear(); stack += Place(n) }
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
     private fun take(i: Intent?) {
         if (i == null || !Store.db.welcomed) return
         i.getStringExtra("task")?.let { if (Store.task(it) != null) { nav.tab("home"); nav.go("task", it) } }
-        i.getStringExtra("go")?.let { nav.tab(it) }
+        i.getStringExtra("go")?.let { if (it in listOf("review", "habits")) { nav.tab("home"); nav.go(it) } else nav.tab(it) }
         if (i.action == "com.tayyab.priora.NEW") nav.add()
         if (i.action == Intent.ACTION_SEND) nav.add(text = i.getStringExtra(Intent.EXTRA_TEXT).orEmpty().replace('\n', ' ').take(300))
     }
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable fun Main(nav: Nav) {
     BackHandler(nav.stack.size > 1 || nav.root != "home") { nav.back() }
-    val sys = WindowInsets.systemBars.asPaddingValues(); val here = nav.here.name; val bar = here !in listOf("task", "desk"); val wall = here in Walls
+    val sys = WindowInsets.systemBars.asPaddingValues(); val here = nav.here.name; val bar = here !in listOf("task", "desk", "note"); val wall = here in Walls
     val add = here in listOf("home", "list", "label", "project"); val low = sys.calculateBottomPadding()
     var barH by remember { mutableStateOf(0.dp) }; val den = LocalDensity.current
     val pad = PaddingValues(top = sys.calculateTopPadding(), bottom = if (bar) barH + 16.dp else low + 24.dp)
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
         if (wall) Box(Modifier.fillMaxSize().padding(bottom = if (here == "desk") 0.dp else tabH() + low).wall(LocalTheme.current))
         AnimatedContent(nav.here, transitionSpec = { fadeIn(tween(170, 70)) togetherWith fadeOut(tween(70)) }, label = "place") { p -> val w = p.name in Walls; CompositionLocalProvider(LocalCard provides w) { Box(Modifier.fillMaxSize().background(if (w) Color.Transparent else pal.bg)) { when (p.name) {
             "home" -> Home(nav, pad); "calendar" -> Calendar(nav, pad); "projects" -> Projects(nav, pad); "grocery" -> Groceries(nav, pad); "claude" -> ClaudeView(nav, pad); "me" -> Me(nav, pad); "themes" -> ThemesView(nav, pad); "filter" -> Search(nav, pad, Store.db.filters.firstOrNull { it.name == p.id }); "search" -> Search(nav, pad)
-            "focus" -> FocusView(nav, pad); "more" -> More(nav, pad); "desk" -> Desk(nav); "counter" -> CounterPage(p.id, nav, pad); "security" -> Security(nav, pad); "backup" -> Backup(nav, pad)
+            "focus" -> FocusView(nav, pad); "more" -> More(nav, pad); "desk" -> Desk(nav); "counter" -> CounterPage(p.id, nav, pad); "security" -> Security(nav, pad); "backup" -> Backup(nav, pad); "habits" -> HabitsPage(nav, pad); "notes" -> NotesPage(nav, pad); "note" -> NotePage(p.id, nav, pad); "review" -> ReviewPage(nav, pad); "report" -> ReportPage(nav, pad)
             "list" -> SmartList(p.id, nav, pad); "label" -> LabelList(p.id, nav, pad); "project" -> ProjectView(p.id, nav, pad); "task" -> TaskView(p.id, nav, pad) } } } }
         // Lists scroll behind the clock without showing through it.
         if (!wall) Box(Modifier.fillMaxWidth().height(sys.calculateTopPadding()).background(pal.bg))

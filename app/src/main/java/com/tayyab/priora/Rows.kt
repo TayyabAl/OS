@@ -26,13 +26,14 @@ import java.time.LocalDate
 @Composable fun Facts(t: Task, showDate: Boolean, showProject: Boolean) {
     val now = LocalDate.now(); val d = t.on(now); val late = t.late(now); val steps = Store.steps(t.id); val p = Store.project(t.proj)
     val w = listOfNotNull(if (d != null && (showDate || late)) dayName(d) else null, t.clock?.let { clockText(it) + if (t.meets) " to " + clockText(it.plusMinutes(t.dur.toLong())) else "" }).joinToString(", ")
-    if (w.isEmpty() && t.place.isEmpty() && t.rep == null && steps.isEmpty() && (p == null || !showProject) && t.labels.isEmpty() && t.p == 4) return
+    if (w.isEmpty() && t.place.isEmpty() && t.rep == null && steps.isEmpty() && (p == null || !showProject) && t.labels.isEmpty() && t.files.isEmpty() && t.p == 4) return
     FlowRow(Modifier.padding(top = 2.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(2.dp)) {
         @Composable fun f(s: String, icon: String? = null, c: Color = pal.mut, dot: Color? = null) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (icon != null) Ico(icon, 13.dp, c); if (dot != null) Box(Modifier.size(8.dp).background(dot, CircleShape)); if (s.isNotEmpty()) Txt(s, 13.sp, c = c, max = 1) }
         if (t.p < 4 && !t.done) f(prioText(t.p), "flag", Prio[t.p - 1])
         if (w.isNotEmpty()) f(w, c = if (late) (if (pal.dark) Color(0xFFFF7A70) else Prio[0]) else pal.mut)
         if (t.place.isNotEmpty()) f(t.place, "map-pin")
+        if (t.files.isNotEmpty()) f("${t.files.size}", "paperclip")
         if (t.rep != null) f(if (showDate || !late) repText(t.rep) else "", "repeat")
         if (steps.isNotEmpty()) f("${steps.count { it.done }} of ${steps.size}", "list-checks")
         if (showProject && p != null) f(p.name, dot = colorOf(p.color))
@@ -59,7 +60,7 @@ import java.time.LocalDate
         else Tick(t.done, Prio[t.p - 1], if (t.done) "Reopen ${t.t}" else "Complete ${t.t}") { if (t.hist) Store.delete(t.id) else if (t.done) Store.reopen(t.id) else Store.complete(t.id) }
         Column(Modifier.weight(1f).heightIn(min = 44.dp).padding(vertical = 10.dp, horizontal = 4.dp), Arrangement.Center) {
             Txt(t.t, 16.sp, c = if (t.done) pal.mut else pal.ink, max = 3, strike = t.done, lh = 21.sp)
-            if (t.note.isNotBlank()) Txt(t.note.replace('\n', ' '), 14.sp, c = pal.mut, m = Modifier.padding(top = 1.dp), max = 1)
+            if (t.note.isNotBlank()) Txt(remember(t.note) { Rich.line(t.note) }, 14.sp, c = pal.mut, m = Modifier.padding(top = 1.dp), max = 1)
             Facts(t, showDate, showProject) }
         if (end != null) end() else if (t.parent == null && !t.done) { val on = t.p == 1
             Box(Modifier.size(44.dp).clip(CircleShape).clickable { Store.change(t.id) { it.copy(p = if (on) 4 else 1) } }, Alignment.Center) { Icon(Ic[if (on) "star-on" else "star"], if (on) "Not important: ${t.t}" else "Important: ${t.t}", Modifier.size(21.dp), if (on) Gold else pal.mut) } }

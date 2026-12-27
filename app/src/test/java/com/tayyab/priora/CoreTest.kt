@@ -42,7 +42,7 @@ class CoreTest {
         assertEquals("[2027-01-31, 2027-02-28, 2027-03-31, 2027-04-30]", m.toString())
     }
     @Test fun savedAndReadBack() {
-        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, theme = "Ocean", mode = "Dark", filters = listOf(Filter("F", "q", 1, "Done", "p")), queue = listOf("{}"), cartAt = 9, aisles = mapOf("a" to "Snacks"), counters = listOf(Counter("c", "Reps", 5, 33, 2, 1, "red", mapOf("2026-12-27" to 71))), focus = FocusState("Break", 5, 6, 2, "t", 50, 10, 20, 3), focused = mapOf("2026-12-27" to 50), insist = true, photo = "p.jpg", photoPale = true, photoAc = 7)
+        val d = Db(listOf(Task("1", "A \"quoted\" اردو", "n", 1, "p", "s", null, listOf("x"), "2027-01-01", "09:00", "every day", 45, null, "2026-12-27", true, 5, 6, 7)), listOf(Project("p", "Work", "red", 1, true)), listOf(Section("s", "S", "p", 2)), "T", 7, true, theme = "Ocean", mode = "Dark", filters = listOf(Filter("F", "q", 1, "Done", "p")), queue = listOf("{}"), cartAt = 9, aisles = mapOf("a" to "Snacks"), counters = listOf(Counter("c", "Reps", 5, 33, 2, 1, "red", mapOf("2026-12-27" to 71))), focus = FocusState("Break", 5, 6, 2, "t", 50, 10, 20, 3), focused = mapOf("2026-12-27" to 50), insist = true, evening = false, cals = listOf("3"), voice = "ur-PK", habits = listOf(Habit("h", "Walk", "red", listOf(1, 3), 2, "07:00", "c", mapOf("2026-12-27" to 1), 5)), memos = listOf(Memo("m", "T", "**b**", 6, true, "red", "2026-12-27", 4)), shopMax = 5000.5, photo = "p.jpg", photoPale = true, photoAc = 7)
         assertEquals(d, dbOf(JSONObject(d.json().toString())))
     }
     @Test fun events() {
@@ -74,6 +74,19 @@ class CoreTest {
         assertEquals(-5, Count.step(Counter("n", "N", step = 5), -5, "d").n)
         var f = FocusState("Focus", rounds = 2); f = Focus.after(f); assertEquals("Break", f.phase); f = Focus.after(f); assertEquals("Focus" to 2, f.phase to f.round); f = Focus.after(f); assertEquals("Long break", f.phase); f = Focus.after(f); assertEquals(1, f.round)
         assertEquals("1:02:03", span(3723000)); assertEquals("0:59", span(59000)); val u = Upcoming(Task("a", "x"), 3_600_000L * 2); assertTrue(u.part(0) < .16f); assertTrue(u.part(3_600_000L * 2 - 1000) > .99f)
+    }
+    @Test fun richText() {
+        val r = Rich.of("**Bold** and *italic* <u>line</u>\n- one\n- [ ] two\n- [x] three"); assertEquals("Bold and italic line\n• one\n☐ two\n☑ three", r.text); assertTrue(r.has(0, 4, Rich.B)); assertEquals(0, r.st[5]); assertTrue(r.has(9, 15, Rich.I)); assertTrue(r.has(16, 20, Rich.U)); assertEquals("**Bold** and *italic* <u>line</u>\n- one\n- [ ] two\n- [x] three", r.md())
+        for (s in listOf("2 * 3 * 4", "a ** b", "5* hotel", "plain")) { assertEquals(s, Rich.of(s).text); assertTrue(Rich.of(s).st.all { it == 0 }) }
+        val rnd = java.util.Random(7); val abc = "ab *\\c \n<u>"; repeat(4000) { val t = (0 until rnd.nextInt(14)).map { abc[rnd.nextInt(abc.length)] }.joinToString(""); val x = Rich(t, t.map { rnd.nextInt(8) }); val y = Rich.of(x.md()); if ("<u>" !in t && "- " !in t) { assertEquals(t, y.text); t.indices.forEach { i -> if (!t[i].isWhitespace()) assertEquals("$t / ${x.md()} at $i", x.st[i], y.st[i]) } } }
+        assertEquals(listOf(1, 1, 1, 1, 0), Rich("abcd", listOf(1, 1, 1, 0)).edit("abXcd", 1).st); val (q, n) = Rich("a\nb").marks(0, 3, Rich.BOX); assertEquals("☐ a\n☐ b", q.text); assertEquals(4, n); assertEquals("a\nb", q.marks(0, 7, "").first.text); assertEquals("Hi there", Rich.line("**Hi**\nthere"))
+    }
+    @Test fun pricesHabitsVoice() {
+        assertEquals("aloo 2 kg" to 200.0, Shop.price("aloo 2 kg rs 200")); assertEquals("chicken" to 1250.0, Shop.price("chicken 1,250 rupay")); assertEquals("7up" to 0.0, Shop.price("7up")); assertEquals(listOf(Triple("Aloo", "2 kg", 200.0), Triple("Doodh", "", 0.0)), Shop.many("2 kg aloo rs 200, doodh"))
+        assertEquals(1250.0, Shop.many("chicken rs 1,250")[0].third, 0.0); val g = Task("a", "Milk", "2 l", kind = "grocery", price = 440.0); val w = JSONObject(Sync.addTask(g)).getJSONObject("args"); assertEquals("2 l\nPrice: 440", w.getString("description")); val b = Sync.task(w.put("id", "a"), null, null); assertEquals(440.0, b.price, 0.0); assertEquals("2 l", b.note)
+        val h = Habit("h", "Walk", on = listOf(1, 3, 5), target = 2, log = mapOf("2026-12-25" to 2, "2026-12-23" to 2, "2026-12-21" to 1)); assertEquals(2, Habits.streak(h, sun, Db())); assertEquals(2, Habits.streak(h, sun.plusDays(1), Db())); assertEquals(0, Habits.streak(h, sun.plusDays(3), Db()))
+        assertEquals(1, Habits.streak(Habit("x", "Dhikr", target = 33, counter = "c"), sun, Db(counters = listOf(Counter("c", "C", days = mapOf("2026-12-27" to 40))))))
+        val v = p(Voice.clean("علی کو کال کل ۵ بجے")); assertEquals("علی کو کال", v.title); assertEquals(sun.plusDays(1), v.due); assertEquals(LocalTime.of(17, 0), v.time); assertEquals(LocalTime.of(9, 0), p(Voice.clean("میٹنگ صبح نو بجے")).time); assertEquals("دو کتابیں", Voice.clean("دو کتابیں"))
     }
     @Test fun todoist() {
         val local = Db(listOf(Task("t1", "Old", proj = "p1", day = "2026-12-27", dur = 60)), listOf(Project("p1", "New one")))

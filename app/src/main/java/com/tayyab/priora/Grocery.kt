@@ -61,13 +61,20 @@ object Shop {
     /** "2 kg aloo" is Aloo, 2 kg. So is "aloo 2 kg". */
     fun split(s: String): Pair<String, String> { val t = s.trim(); val m = before.matchEntire(t); val (q, n) = if (m != null) m.groupValues[1] to m.groupValues[2] else after.matchEntire(t)?.let { it.groupValues[2] to it.groupValues[1] } ?: ("" to t)
         return n.trim().replaceFirstChar(Char::uppercase) to q.trim().replace(Regex("(?<=\\d)\\s*x$", RegexOption.IGNORE_CASE), "") }
+    private val cost = Regex("(?i)(?:\\b(?:rs|pkr)\\.?\\s*(\\d[\\d,]*(?:\\.\\d+)?)|\\b(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:rs|pkr|rupay|rupees|rupee|rupaye)\\b)(?:\\s*(?:ka|ki|ke))?")
+    /** "aloo 2 kg rs 200" costs 200, and the rest is the thing. */
+    fun price(s: String): Pair<String, Double> { val m = cost.find(s) ?: return s to 0.0; return s.removeRange(m.range).replace(Regex("\\s+"), " ").trim() to ((m.groupValues[1].ifEmpty { m.groupValues[2] }).replace(",", "").toDoubleOrNull() ?: 0.0) }
+    fun rs(v: Double) = "Rs " + (if (v == Math.floor(v)) "%,d".format(java.util.Locale.ENGLISH, v.toLong()) else "%,.2f".format(java.util.Locale.ENGLISH, v))
+    /** What it cost the last time it was bought. */
+    fun last(n: String) = Store.db.shop.filter { it.done && it.price > 0 && name(it).equals(n, true) }.maxByOrNull { it.doneAt }
+    fun spent(month: String) = Store.db.shop.filter { it.done && !it.sample && dayOf(it.doneAt).toString().startsWith(month) }.sumOf { it.price }
     /** One line may hold many things. "Rice, flour" is two, and so are two lines. */
-    fun many(s: String) = s.split(Regex("[,\\n;،]|\\s+(?:and|aur)\\s+")).map { it.trim().trimStart('-', '*', '•', ' ') }.filter { it.isNotEmpty() }.map(::split)
+    fun many(s: String) = s.replace(Regex("(?<=\\d),(?=\\d{3}\\b)"), "").split(Regex("[,\\n;،]|\\s+(?:and|aur)\\s+")).map { it.trim().trimStart('-', '*', '•', ' ') }.filter { it.isNotEmpty() }.map { val (r, p) = price(it); val (n, q) = split(r); Triple(n, q, p) }.filter { it.first.isNotEmpty() }
 
-    fun add(l: List<Pair<String, String>>) { var new = 0; val same = ArrayList<String>()
-        l.forEach { (n, q) -> val old = open().firstOrNull { name(it).equals(n, true) }
-            if (old != null) { if (q.isNotEmpty()) Store.change(old.id) { it.copy(t = n, note = q) }; same += n }
-            else { val now = System.currentTimeMillis(); Store.add(Task(Store.id(), n, q, kind = "grocery", rem = null, at = now, order = now + new)); new++ } }
+    fun add(l: List<Triple<String, String, Double>>) { var new = 0; val same = ArrayList<String>()
+        l.forEach { (n, q, p) -> val old = open().firstOrNull { name(it).equals(n, true) }
+            if (old != null) { if (q.isNotEmpty() || p > 0) Store.change(old.id) { it.copy(t = n, note = q.ifEmpty { amount(it) }, price = if (p > 0) p else it.price) }; same += n }
+            else { val now = System.currentTimeMillis(); Store.add(Task(Store.id(), n, q, kind = "grocery", rem = null, at = now, order = now + new, price = if (p > 0) p else last(n)?.takeIf { amount(it).equals(q, true) }?.price ?: 0.0)); new++ } }
         if (same.isNotEmpty() && new == 0) Store.toast = Store.Toast("${same.joinToString(", ")} ${if (same.size == 1) "is" else "are"} already on the list") }
     /** Claude may write the amount into the name, so both places are looked at. */
     fun name(t: Task) = split(t.t).first; fun amount(t: Task) = t.note.ifEmpty { split(t.t).second }
@@ -78,7 +85,7 @@ object Shop {
     /** What is bought most, then the usual things, without what is on the list now. */
     fun often(): List<String> { val on = (open() + cart()).map { name(it).lowercase() }.toSet(); val c = Store.db.shop.filter { it.done && !it.sample }.groupingBy { name(it) }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         return (c + start).distinctBy { it.lowercase() }.filter { it.lowercase() !in on }.take(12) }
-    fun text(): String = "Shopping list\n" + open().groupBy { aisle(name(it), Store.db.aisles) }.toSortedMap(compareBy { aisles.indexOf(it) }).map { (a, l) -> "\n$a\n" + l.joinToString("\n") { "- ${name(it)}" + amount(it).let { q -> if (q.isEmpty()) "" else ", $q" } } }.joinToString("\n")
+    fun text(): String = "Shopping list\n" + open().groupBy { aisle(name(it), Store.db.aisles) }.toSortedMap(compareBy { aisles.indexOf(it) }).map { (a, l) -> "\n$a\n" + l.joinToString("\n") { "- ${name(it)}" + amount(it).let { q -> if (q.isEmpty()) "" else ", $q" } + if (it.price > 0) ", ${rs(it.price)}" else "" } }.joinToString("\n") + open().sumOf { it.price }.let { if (it > 0) "\n\nTotal about ${rs(it)}" else "" }
 }
 
 @Composable fun Groceries(nav: Nav, pad: PaddingValues) {
@@ -89,14 +96,21 @@ object Shop {
         Hero("Groceries", if (all == 0) "Your list is empty" else if (open.isEmpty()) "Everything is in the cart" else "${plural(open.size, "thing")} to buy" + if (cart.isEmpty()) "" else ", ${cart.size} in the cart", pad.calculateTopPadding(), { nav.back() }) {
             if (open.isNotEmpty()) IcoBtn("send", "Share the list", pal.onWall) { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Shop.text()), "Share the list")) } }
         Row(Modifier.padding(start = 12.dp, end = 12.dp).background(pal.card, RoundedCornerShape(16.dp)).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Field(s, { v -> if (v.endsWith("\n")) add() else s = v }, "Milk, eggs, 2 kg potatoes", Modifier.weight(1f).padding(vertical = 8.dp), box = false, one = false, opt = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), act = KeyboardActions(onDone = { add() }))
+            Field(s, { v -> if (v.endsWith("\n")) add() else s = v }, "Milk, 2 kg potatoes rs 200", Modifier.weight(1f).padding(vertical = 8.dp), box = false, one = false, opt = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), act = KeyboardActions(onDone = { add() }))
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(if (s.isBlank()) Color.Transparent else pal.ac).clickable { add() }, Alignment.Center) { Ico("plus", 22.dp, if (s.isBlank()) pal.mut else pal.onAc, label = "Add to the list") } }
+        val inCart = cart.sumOf { it.price }; val total = inCart + open.sumOf { it.price }; var budget by remember { mutableStateOf(false) }
+        if (budget) AskName("Budget", "Rs for this shopping", { budget = false }, if (db.shopMax > 0) Sync.money(db.shopMax) else "") { v -> Store.edit { it.copy(shopMax = v.replace(",", "").toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0) } }
+        if (all > 0) Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.card).clickable { budget = true }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { val over = db.shopMax > 0 && total > db.shopMax
+            Column(Modifier.weight(1f)) { Txt("In the cart", 13.sp, c = pal.mut); Txt(Shop.rs(inCart), 19.sp, FontWeight.SemiBold) }
+            Column(Modifier.weight(1f)) { Txt("All together", 13.sp, c = pal.mut); Txt(Shop.rs(total), 19.sp, FontWeight.SemiBold, if (over) (if (pal.dark) Color(0xFFFF7A70) else Prio[0]) else pal.ink) }
+            Column(horizontalAlignment = Alignment.End) { Txt("Budget", 13.sp, c = pal.mut); Txt(if (db.shopMax > 0) Shop.rs(db.shopMax) else "Set", 15.sp, FontWeight.SemiBold, pal.ac) } }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
             if (all > 0) item("bar") { Box(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp).fillMaxWidth().height(6.dp).background(pal.card, RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxWidth(cart.size / all.toFloat()).fillMaxHeight().background(Gold, RoundedCornerShape(3.dp))) } }
             item("often") { val l = Shop.often(); if (l.isNotEmpty()) Column { Txt("Often bought", 14.sp, c = pal.onWall.copy(alpha = .8f), m = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp))
-                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(l, { it }) { n -> Row(Modifier.animateItem().height(42.dp).clip(RoundedCornerShape(21.dp)).background(pal.card).clickable { Shop.add(listOf(n to "")) }.semantics(true) { contentDescription = "Add $n" }.padding(start = 10.dp, end = 14.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Txt(Shop.picture(n), 18.sp); Txt(n, 14.sp, FontWeight.Medium) } } } } }
+                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(l, { it }) { n -> Row(Modifier.animateItem().height(42.dp).clip(RoundedCornerShape(21.dp)).background(pal.card).clickable { Shop.add(listOf(Triple(n, Shop.last(n)?.let(Shop::amount) ?: "", 0.0))) }.semantics(true) { contentDescription = "Add $n" }.padding(start = 10.dp, end = 14.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Txt(Shop.picture(n), 18.sp); Txt(n, 14.sp, FontWeight.Medium) } } } } }
             by.forEach { (a, l) -> item("h$a") { Row(Modifier.animateItem().padding(start = 12.dp, top = 14.dp, bottom = 5.dp).background(pal.card, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 7.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Box(Modifier.size(9.dp).background(Shop.tint(a), CircleShape)); Txt(a, 15.sp, FontWeight.SemiBold); Txt("${l.size}", 14.sp, c = pal.mut) } }
                 items(l.sortedBy { it.order }, { it.id }) { Good(it, Modifier.animateItem(), { edit = it.id }) { Shop.take(it.id) } } }
+            Shop.spent(java.time.LocalDate.now().toString().take(7)).let { v -> if (v > 0) item("month") { Txt("Bought this month: ${Shop.rs(v)}", 14.sp, c = pal.onWall.copy(alpha = .85f), m = Modifier.padding(start = 20.dp, top = 14.dp)) } }
             if (cart.isNotEmpty()) { item("cart") { Head("In the cart", cart.size, Modifier.animateItem()) { Lnk("Empty cart") { Shop.empty() } } }; items(cart, { it.id }) { Good(it, Modifier.animateItem(), { edit = it.id }) { Store.reopen(it.id) } } }
         }
     }
@@ -107,15 +121,17 @@ object Shop {
     Row(m.padding(horizontal = 12.dp, vertical = 3.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(pal.card).clickable { h.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); tap() }.semantics(true) { contentDescription = if (t.done) "$n, in the cart" else n }.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Box(Modifier.size(46.dp).alpha(if (t.done) .5f else 1f).background(Shop.tint(a).copy(alpha = if (pal.dark) .24f else .17f), RoundedCornerShape(14.dp)), Alignment.Center) { Txt(Shop.picture(n), 24.sp, lh = 28.sp) }
         Column(Modifier.weight(1f)) { Txt(n, 17.sp, FontWeight.Medium, if (t.done) pal.mut else pal.ink, max = 2, strike = t.done); if (q.isNotEmpty()) Txt(q, 14.sp, c = pal.mut) }
+        if (t.price > 0) Txt(Shop.rs(t.price), 15.sp, FontWeight.Medium, if (t.done) pal.mut else pal.ink)
         IcoBtn("ellipsis", "Change $n", pal.mut) { edit() } } }
 
-@Composable private fun EditGood(t: Task, close: () -> Unit) { val first = Shop.name(t); var n by remember { mutableStateOf(first) }; var q by remember { mutableStateOf(Shop.amount(t)) }; var a by remember { mutableStateOf(Shop.aisle(first, Store.db.aisles)) }
+@Composable private fun EditGood(t: Task, close: () -> Unit) { val first = Shop.name(t); var n by remember { mutableStateOf(first) }; var q by remember { mutableStateOf(Shop.amount(t)) }; var a by remember { mutableStateOf(Shop.aisle(first, Store.db.aisles)) }; var cost by remember { mutableStateOf(if (t.price > 0) Sync.money(t.price) else "") }
     fun step(d: Int) { val m = Regex("^(\\d+)(.*)$").matchEntire(q.trim()); val v = (m?.groupValues?.get(1)?.toIntOrNull() ?: if (q.isBlank()) 1 else return) + d; if (v >= 1) q = "$v${m?.groupValues?.get(2).orEmpty()}" }
     Sheet("${Shop.picture(n)}  $first", close) {
         Field(n, { n = it }, "Name", Modifier.padding(horizontal = 20.dp))
         Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 10.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Field(q, { q = it }, "Amount, such as 2 kg", Modifier.weight(1f)); Lnk("−") { step(-1) }; Lnk("+") { step(1) } }
+        Field(cost, { v -> cost = v.filter { it.isDigit() || it == '.' }.take(9) }, "Price in Rs, for all of it", Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), opt = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
         Txt("Aisle", 14.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp))
         FlowRow(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { Shop.aisles.forEach { x -> Chip(x, x == a) { a = x } } }
         Row(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) { Btn2("Delete", c = if (pal.dark) Color(0xFFFF7A70) else Prio[0]) { close(); Store.delete(t.id) }
-            Btn("Save", Modifier.weight(1f), n.isNotBlank()) { val x = n.trim(); Store.change(t.id) { it.copy(t = x, note = q.trim()) }; if (Shop.aisle(x, Store.db.aisles) != a) Store.edit { it.copy(aisles = it.aisles + (x.lowercase() to a)) }; close() } } }
+            Btn("Save", Modifier.weight(1f), n.isNotBlank()) { val x = n.trim(); Store.change(t.id) { it.copy(t = x, note = q.trim(), price = cost.toDoubleOrNull() ?: 0.0) }; if (Shop.aisle(x, Store.db.aisles) != a) Store.edit { it.copy(aisles = it.aisles + (x.lowercase() to a)) }; close() } } }
 }

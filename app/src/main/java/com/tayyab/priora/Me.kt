@@ -34,6 +34,7 @@ import java.time.LocalDate
     val done = db.todo.filter { it.done && it.parent == null }.groupingBy { dayOf(it.doneAt) }.eachCount()
     var streak = 0; run { var d = if ((done[now] ?: 0) >= db.goal) now else now.minusDays(1); while ((done[d] ?: 0) >= db.goal) { streak++; d = d.minusDays(1) } }
     val cal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) Store.edit { it.copy(phoneCal = true) } else runCatching { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${c.packageName}"))) } }
+    var cals by remember { mutableStateOf(false) }; if (cals) PickCals { cals = false }
     val notify = rememberNotify(); val ok = remember(resumes) { Alarms.allowed(c) }
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).verticalScroll(rememberScrollState()).imePadding()) {
         Top("Settings", nav)
@@ -54,9 +55,12 @@ import java.time.LocalDate
         row("Next task in notifications", "Its countdown stays there, to the second") { sw(db.pinNext) { v -> Store.edit { it.copy(pinNext = v) }; if (v) notify() } }
         row("Keep ringing", "A reminder rings until you answer it") { sw(db.insist) { v -> Store.edit { it.copy(insist = v) } } }
         row("Morning plan", "What is due today, at 8:00 AM") { sw(db.morning) { v -> Store.edit { it.copy(morning = v) }; if (v) notify() } }
+        row("Evening review", "What is done and what is left, at 9:00 PM") { sw(db.evening) { v -> Store.edit { it.copy(evening = v) }; if (v) notify() } }
+        row("Voice typing", if (db.voice == "ur-PK") "Urdu. Tap for English" else "English and Roman Urdu. Tap for Urdu", { Store.edit { it.copy(voice = if (it.voice == "ur-PK") "en-PK" else "ur-PK") } }) { Ico("mic", 20.dp, pal.mut) }
         row("Phone calendar", "Show Google and other calendars here") { sw(db.phoneCal && PhoneCalendar.allowed(c)) { v -> if (v) cal.launch(Manifest.permission.READ_CALENDAR) else Store.edit { it.copy(phoneCal = false) } } }
+        if (db.phoneCal && PhoneCalendar.allowed(c)) row("Calendars to show", db.cals?.let { "${it.size} chosen" } ?: "All accounts", { cals = true }) { Ico("chevron-right", 18.dp, pal.mut) }
         Rule(Modifier.padding(top = 8.dp)); Head("Your name"); Field(name, { v -> name = v; Store.edit { it.copy(name = v.trim()) } }, "Name", Modifier.padding(horizontal = 20.dp))
-        Txt("TAYNUM 2.0. Prepared by Tayyab Shoukat. Works with Todoist but is not made by Todoist or Anthropic.", 13.sp, c = pal.mut, m = Modifier.padding(20.dp)); Spacer(Modifier.height(pad.calculateBottomPadding()))
+        Txt("TAYNUM 2.1. Prepared by Tayyab Shoukat. Works with Todoist but is not made by Todoist or Anthropic.", 13.sp, c = pal.mut, m = Modifier.padding(20.dp)); Spacer(Modifier.height(pad.calculateBottomPadding()))
     }
 }
 
@@ -67,7 +71,7 @@ import java.time.LocalDate
     val inn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) Store.toast = Store.Toast(if (runCatching { Store.restore(c.contentResolver.openInputStream(u)!!.use { it.readBytes().decodeToString() }) }.getOrDefault(false)) "Backup restored" else "This file is not a TAYNUM backup") }
     ask?.let { d -> Sure("Bring back ${dayName(d)}?", "What was there that day and is missing now comes back. Nothing you have now is removed.", "Bring back", { ask = null }) { Store.toast = Store.Toast(if (Store.copy(d)) "Brought back" else "That copy could not be read") } }
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).verticalScroll(rememberScrollState())) { Top("Backup and restore", nav)
-        Txt("A backup is one file with your tasks, groceries and counters. Save it to your phone or Google Drive.", 16.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+        Txt("A backup is one file with your tasks, groceries, notes, habits and counters. Photos and files are not in it. Save it to your phone or Google Drive.", 16.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
         Row(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) { Btn2("Save backup", Modifier.weight(1f), "download") { out.launch("TAYNUM backup $now.json") }; Btn2("Restore", Modifier.weight(1f), "upload") { inn.launch(arrayOf("application/json", "text/*", "application/octet-stream")) } }
         Head("Daily copies"); Txt("Kept on this phone by itself, for a week. They go when the app is removed.", 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp))
         val l = remember { Store.copies() }; if (l.isEmpty()) Txt("The first copy is made tomorrow.", 15.sp, m = Modifier.padding(20.dp)); l.forEach { d -> Row(Modifier.fillMaxWidth().clickable { ask = d }.heightIn(min = 54.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Txt(dayName(d), 16.sp, m = Modifier.weight(1f)); Txt("Bring back", 14.sp, FontWeight.SemiBold, pal.ac) } }

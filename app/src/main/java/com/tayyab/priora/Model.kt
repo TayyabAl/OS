@@ -33,6 +33,10 @@ data class Task(
     /** "task", "event", "appointment" or "grocery". Todoist and Claude see the last three as a tag of that name. */
     val kind: String = "task",
     val place: String = "",
+    /** Pictures and files on this phone, each "stored name|shown name". */
+    val files: List<String> = emptyList(),
+    /** What a grocery costs, all of it together. */
+    val price: Double = 0.0,
 )
 
 data class Project(
@@ -46,6 +50,11 @@ data class Section(val id: String, val name: String, val proj: String, val order
 data class Counter(val id: String, val name: String, val n: Int = 0, val target: Int = 0, val rounds: Int = 0, val step: Int = 1, val color: String = "teal", val days: Map<String, Int> = emptyMap())
 /** [phase] is "", "Focus", "Break" or "Long break". It runs until [end], or is paused with [left] milliseconds to go. */
 data class FocusState(val phase: String = "", val end: Long = 0, val left: Long = 0, val round: Int = 1, val task: String = "", val work: Int = 25, val rest: Int = 5, val long: Int = 15, val rounds: Int = 4)
+
+/** Something for certain days of the week. [log] holds how often it was done on each day. With a [counter] it follows that counter. */
+data class Habit(val id: String, val name: String, val color: String = "green", val on: List<Int> = (1..7).toList(), val target: Int = 1, val time: String = "", val counter: String = "", val log: Map<String, Int> = emptyMap(), val at: Long = 0)
+/** A note, or with a [day] the diary page of that day. The text carries its bold and lists as Markdown. */
+data class Memo(val id: String, val title: String = "", val body: String = "", val at: Long = 0, val pin: Boolean = false, val color: String = "", val day: String = "", val mood: Int = 0)
 
 /** A search the user keeps. */
 data class Filter(val name: String, val q: String = "", val p: Int = 0, val w: String = "", val proj: String = "")
@@ -82,6 +91,14 @@ data class Db(
     /** Reminders go on ringing until they are answered. */
     val insist: Boolean = false,
     /** The user's own picture behind the app: its file, whether it is light, and a colour from it. */
+    val evening: Boolean = true,
+    /** The phone calendars to show, by id. Null means all of them. */
+    val cals: List<String>? = null,
+    val voice: String = "en-PK",
+    val habits: List<Habit> = emptyList(),
+    val memos: List<Memo> = emptyList(),
+    /** What the groceries may cost. */
+    val shopMax: Double = 0.0,
     val photo: String = "", val photoPale: Boolean = false, val photoAc: Long = 0x2C3E96,
 ) {
     /** Everything but the shopping, which has a page of its own. */
@@ -106,6 +123,7 @@ fun Task.json() = JSONObject().apply {
     put("rem", rem ?: -1); put("day", day); put("done", done); put("doneAt", doneAt); put("at", at); put("order", order)
     if (hist) put("hist", true); if (sample) put("sample", true)
     if (kind != "task") put("kind", kind); if (place.isNotEmpty()) put("place", place)
+    if (files.isNotEmpty()) put("files", JSONArray(files)); if (price > 0) put("price", price)
 }
 
 fun taskOf(o: JSONObject) = Task(
@@ -113,7 +131,7 @@ fun taskOf(o: JSONObject) = Task(
     o.optJSONArray("labels").strings(), o.s("due"), o.s("time"), o.s("rep"), o.optInt("dur", 30),
     o.optInt("rem", 0).takeIf { it >= 0 }, o.s("day"), o.optBoolean("done"), o.optLong("doneAt"), o.optLong("at"),
     o.optLong("order"), o.optBoolean("hist"), o.optBoolean("sample"),
-    o.optString("kind", "task"), o.optString("place")
+    o.optString("kind", "task"), o.optString("place"), o.optJSONArray("files").strings(), o.optDouble("price", 0.0)
 )
 
 fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else (0 until length()).map { getString(it) }
@@ -136,6 +154,9 @@ fun Db.json(forBackup: Boolean = false) = JSONObject().apply {
     put("focused", JSONObject(focused)); put("pinNext", pinNext); put("insist", insist)
     put("focus", focus.let { JSONObject().put("phase", if (forBackup) "" else it.phase).put("end", it.end).put("left", it.left).put("round", it.round).put("task", it.task).put("work", it.work).put("rest", it.rest).put("long", it.long).put("rounds", it.rounds) })
     if (!forBackup) { put("photo", photo); put("photoPale", photoPale); put("photoAc", photoAc) }
+    put("evening", evening); put("voice", voice); put("shopMax", shopMax); if (cals != null && !forBackup) put("cals", JSONArray(cals))
+    put("habits", JSONArray(habits.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("on", JSONArray(it.on)).put("target", it.target).put("time", it.time).put("counter", it.counter).put("log", JSONObject(it.log)).put("at", it.at) }))
+    put("memos", JSONArray(memos.map { JSONObject().put("id", it.id).put("title", it.title).put("body", it.body).put("at", it.at).put("pin", it.pin).put("color", it.color).put("day", it.day).put("mood", it.mood) }))
     put("cartAt", cartAt); put("aisles", JSONObject(aisles))
     put("filters", JSONArray(filters.map { JSONObject().put("name", it.name).put("q", it.q).put("p", it.p).put("w", it.w).put("proj", it.proj) }))
     if (!forBackup) {
@@ -157,7 +178,10 @@ fun dbOf(o: JSONObject) = Db(
     o.optJSONObject("aisles")?.let { a -> a.keys().asSequence().associateWith { a.getString(it) } } ?: emptyMap(),
     o.optJSONArray("counters").objects().map { Counter(it.getString("id"), it.getString("name"), it.optInt("n"), it.optInt("target"), it.optInt("rounds"), it.optInt("step", 1), it.optString("color", "teal"), it.optJSONObject("days").ints()) },
     (o.optJSONObject("focus") ?: JSONObject()).let { FocusState(it.optString("phase"), it.optLong("end"), it.optLong("left"), it.optInt("round", 1), it.optString("task"), it.optInt("work", 25), it.optInt("rest", 5), it.optInt("long", 15), it.optInt("rounds", 4)) },
-    o.optJSONObject("focused").ints(), o.optBoolean("pinNext", true), o.optBoolean("insist"), o.optString("photo"), o.optBoolean("photoPale"), o.optLong("photoAc", 0x2C3E96)
+    o.optJSONObject("focused").ints(), o.optBoolean("pinNext", true), o.optBoolean("insist"), o.optBoolean("evening", true), if (o.has("cals")) o.optJSONArray("cals").strings() else null, o.optString("voice", "en-PK"),
+    o.optJSONArray("habits").objects().map { h -> Habit(h.getString("id"), h.getString("name"), h.optString("color", "green"), h.optJSONArray("on").let { a -> if (a == null) (1..7).toList() else (0 until a.length()).map { a.getInt(it) } }, h.optInt("target", 1), h.optString("time"), h.optString("counter"), h.optJSONObject("log").ints(), h.optLong("at")) },
+    o.optJSONArray("memos").objects().map { Memo(it.getString("id"), it.optString("title"), it.optString("body"), it.optLong("at"), it.optBoolean("pin"), it.optString("color"), it.optString("day"), it.optInt("mood")) },
+    o.optDouble("shopMax", 0.0), o.optString("photo"), o.optBoolean("photoPale"), o.optLong("photoAc", 0x2C3E96)
 )
 
 private fun JSONObject?.ints(): Map<String, Int> = this?.let { o -> o.keys().asSequence().associateWith { o.getInt(it) } } ?: emptyMap()

@@ -61,12 +61,12 @@ object Store {
             Log.e("Priora", "Saved tasks could not be read", e); runCatching { file.baseFile.copyTo(File(app.filesDir, "priora-unread.json"), true) }
         }
         Lock.open(); token = runCatching { prefs.getString("token", null)?.let(::unlock) }.getOrNull()
-        daily(); Alarms.channel(app); Alarms.plan(); if (connected) background(true)
+        daily(); disk.execute { runCatching { Att.tidy() } }; Alarms.channel(app); Alarms.plan(); if (connected) background(true)
     }
 
     /** One copy a day is kept on the phone, the last seven of them, in case something is deleted by mistake. */
     private val copies by lazy { File(app.filesDir, "copies").apply { mkdirs() } }
-    private fun daily() { val d = db; if (d.tasks.isNotEmpty()) disk.execute { runCatching {
+    private fun daily() { val d = db; if (d.tasks.isNotEmpty() || d.memos.isNotEmpty()) disk.execute { runCatching {
         val f = File(copies, "${LocalDate.now()}.json"); if (!f.exists()) f.writeText(d.json(true).toString()); copies.listFiles()!!.sortedByDescending { it.name }.drop(7).forEach { it.delete() } } } }
     fun copies(): List<LocalDate> = copies.listFiles().orEmpty().mapNotNull { runCatching { LocalDate.parse(it.nameWithoutExtension) }.getOrNull() }.sortedDescending()
     fun copy(d: LocalDate) = runCatching { restore(File(copies, "$d.json").readText()) }.getOrDefault(false)
@@ -172,7 +172,7 @@ object Store {
         val have = db.tasks.map { it.id }.toSet(); val hp = db.projects.map { it.id }.toSet(); val hs = db.sections.map { it.id }.toSet()
         val part = Db(b.tasks.filter { it.id !in have }, b.projects.filter { it.id !in hp }, b.sections.filter { it.id !in hs })
         edit(Sync.everything(part)) { d -> d.copy(tasks = d.tasks + part.tasks, projects = d.projects + part.projects, sections = d.sections + part.sections,
-            name = d.name.ifEmpty { b.name }, counters = d.counters + b.counters.filter { x -> d.counters.none { it.id == x.id } }, focused = b.focused + d.focused, filters = d.filters + b.filters.filter { x -> d.filters.none { it.name == x.name } }) }
+            name = d.name.ifEmpty { b.name }, counters = d.counters + b.counters.filter { x -> d.counters.none { it.id == x.id } }, focused = b.focused + d.focused, habits = d.habits + b.habits.filter { x -> d.habits.none { it.id == x.id } }, memos = d.memos + b.memos.filter { x -> d.memos.none { it.id == x.id || x.day.isNotEmpty() && it.day == x.day } }, filters = d.filters + b.filters.filter { x -> d.filters.none { it.name == x.name } }) }
         return true
     }
 

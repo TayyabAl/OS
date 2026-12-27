@@ -31,7 +31,9 @@ object Sync {
 
     private val KINDS = listOf("event", "appointment", "grocery")
     fun tags(t: Task) = JSONArray(t.labels + if (t.kind != "task") listOf(t.kind) else emptyList())
-    fun words(t: Task) = listOf(t.note, if (t.place.isEmpty()) "" else "Place: ${t.place}").filter { it.isNotEmpty() }.joinToString("\n")
+    fun words(t: Task) = listOf(t.note, if (t.place.isEmpty()) "" else "Place: ${t.place}", if (t.price <= 0) "" else "Price: ${money(t.price)}").filter { it.isNotEmpty() }.joinToString("\n")
+    private val priceLine = Regex("(?im)^price:[ \\t]*(?:rs\\.?[ \\t]*)?([\\d,]+(?:\\.\\d+)?)[ \\t]*$\\n?")
+    fun money(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else "%.2f".format(java.util.Locale.ROOT, v)
     private val placeLine = Regex("(?im)^place:[ \\t]*(.+)$\\n?")
 
     fun addTask(t: Task) = cmd("item_add", JSONObject().apply {
@@ -94,7 +96,7 @@ object Sync {
         val proj = o.s("project_id")
         val text = o.optString("description"); val labels = o.optJSONArray("labels").strings()
         return base.copy(
-            id = o.getString("id"), t = o.optString("content"), note = text.replace(placeLine, "").trim(), place = placeLine.find(text)?.groupValues?.get(1)?.trim().orEmpty(),
+            id = o.getString("id"), t = o.optString("content"), note = text.replace(placeLine, "").replace(priceLine, "").trim(), price = priceLine.find(text)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: 0.0, place = placeLine.find(text)?.groupValues?.get(1)?.trim().orEmpty(),
             kind = KINDS.firstOrNull { k -> labels.any { it.equals(k, true) } } ?: "task", p = (5 - o.optInt("priority", 1)).coerceIn(1, 4),
             proj = if (proj == inbox) null else proj, sec = o.s("section_id"), parent = o.s("parent_id"), labels = labels.filter { l -> KINDS.none { it.equals(l, true) } },
             due = date, time = time, rep = if (due?.optBoolean("is_recurring") == true) due.s("string") else null,
