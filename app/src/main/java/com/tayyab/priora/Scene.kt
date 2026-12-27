@@ -39,9 +39,10 @@ class Light(val x: Float, val y: Float, val r: Float, val c: Long, val a: Float)
 
 object Painter {
     private val cache = object : LruCache<String, ImageBitmap>(48 * 1024) { override fun sizeOf(k: String, v: ImageBitmap) = v.width * v.height * 4 / 1024 }
-    fun ready(t: Theme, s: IntSize): ImageBitmap? = cache.get("${t.name}/${s.width}/${s.height}")
-    fun make(t: Theme, s: IntSize): ImageBitmap = ready(t, s) ?: bitmap(t, s.width, s.height).asImageBitmap().also { cache.put("${t.name}/${s.width}/${s.height}", it) }
-    fun bitmap(t: Theme, w: Int, h: Int): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { paint(Canvas(it), w.toFloat(), h.toFloat(), t.scene) }
+    private fun key(t: Theme, s: IntSize, x: Float?) = "${t.name}/${s.width}/${s.height}/$x"
+    /** [orbX] moves the moon or sun aside where a button is in its place. */
+    fun make(t: Theme, s: IntSize, orbX: Float?): ImageBitmap = cache.get(key(t, s, orbX)) ?: bitmap(t, s.width, s.height, orbX).asImageBitmap().also { cache.put(key(t, s, orbX), it) }
+    fun bitmap(t: Theme, w: Int, h: Int, orbX: Float? = null): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { paint(Canvas(it), w.toFloat(), h.toFloat(), t.scene, orbX) }
 
     private fun rnd(n: Float): Float { val v = sin(n * 127.1) * 43758.5453; return (v - floor(v)).toFloat() }
     private fun jag(x: Float): Float { val i = floor(x); val f = x - i; return rnd(i) * (1 - f) + rnd(i + 1) * f }
@@ -49,14 +50,14 @@ object Painter {
     private fun c(v: Long, a: Float = 1f) = Color(0xFF000000 or v).copy(alpha = a).toArgb()
     private fun mix(a: Long, b: Long, t: Float) = listOf(16, 8, 0).fold(0L) { o, s -> o or (((a shr s and 255) * (1 - t) + (b shr s and 255) * t).toLong() shl s) }
 
-    private fun paint(g: Canvas, w: Float, h: Float, s: Scene) {
+    private fun paint(g: Canvas, w: Float, h: Float, s: Scene, orbX: Float?) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG); val clamp = Shader.TileMode.CLAMP
         fun fill(sh: Shader) { p.shader = sh; g.drawRect(0f, 0f, w, h, p); p.shader = null }
         fun shine(l: Light, r: Float) = fill(RadialGradient(l.x * w, l.y * h, r, intArrayOf(c(l.c, l.a), c(l.c, l.a * .42f), c(l.c, 0f)), floatArrayOf(0f, .35f, 1f), clamp))
         fill(LinearGradient(0f, 0f, 0f, h, c(s.sky.first), c(s.sky.second), clamp))
         if (s.stars) for (i in 0 until 46) { p.color = c(0xFFFFFF, .25f + .6f * rnd(i + .3f)); g.drawCircle(rnd(i * 1.7f) * w, rnd(i * 2.9f) * h * .5f, .6f * w / 390 + rnd(i * 3.1f) * w / 420, p) }
         s.glow?.let { shine(it, it.r * w) }
-        s.orb?.let { shine(it, w * .55f); p.color = c(it.c); g.drawCircle(it.x * w, it.y * h, it.r * w, p) }
+        s.orb?.let { o -> if (orbX == null) o else Light(orbX, o.y, o.r, o.c, o.a) }?.let { shine(it, w * .55f); p.color = c(it.c); g.drawCircle(it.x * w, it.y * h, it.r * w, p) }
         val n = s.layers.size; val steps = 120
         s.layers.forEachIndexed { i, col ->
             val k = i / (n - 1f); val sd = s.seed
@@ -81,15 +82,15 @@ object Painter {
 }
 
 /** Draw the scene of [t] behind whatever this is put on. It is painted once, away from the screen's thread, and then kept. */
-@Composable fun Modifier.scene(t: Theme): Modifier {
+@Composable fun Modifier.scene(t: Theme, orbX: Float? = null): Modifier {
     var size by remember { mutableStateOf(IntSize.Zero) }; var img by remember(t) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(t, size) { if (size.width > 0 && size.height > 0) img = withContext(Dispatchers.Default) { Painter.make(t, size) } }
+    LaunchedEffect(t, size) { if (size.width > 0 && size.height > 0) img = withContext(Dispatchers.Default) { Painter.make(t, size, orbX) } }
     val a by animateFloatAsState(if (img != null) 1f else 0f, tween(260), label = "scene"); val base = Color(0xFF000000 or t.scene.sky.first)
     return onSizeChanged { size = it }.drawBehind { drawRect(base); img?.let { drawImage(it, alpha = a) } }
 }
 
 /** A title on the theme's scene, with the page rising over it. */
-@Composable fun Hero(title: String, sub: String, top: androidx.compose.ui.unit.Dp, right: @Composable RowScope.() -> Unit = {}) = Column(Modifier.fillMaxWidth().scene(LocalTheme.current)) {
+@Composable fun Hero(title: String, sub: String, top: androidx.compose.ui.unit.Dp, right: @Composable RowScope.() -> Unit = {}) = Column(Modifier.fillMaxWidth().scene(LocalTheme.current, .66f)) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = top + 10.dp), verticalAlignment = Alignment.CenterVertically) { Txt(title, 30.sp, FontWeight.SemiBold, Color.White, Modifier.weight(1f), lh = 36.sp); right() }
     Txt(sub, 15.sp, c = Color.White.copy(alpha = .85f), m = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 26.dp)); Lip()
 }

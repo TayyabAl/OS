@@ -52,7 +52,7 @@ adb shell input swipe 540 1700 540 900; tap "API token"; typ "0123456789abcdef01
 tap "Home"; tap "Themes"; see "Ocean theme"; shot 16b-themes
 for n in Ocean Onyx Aurora; do tap "$n theme"; back; shot "16-$n"; tap "Themes"; done
 adb shell input swipe 540 1700 540 700; sleep 1
-for n in Rose Forest Desert; do see "$n theme" && tap "$n theme"; back; shot "16-$n"; tap "Themes"; adb shell input swipe 540 1700 540 700; sleep 1; done
+for n in Rose Forest Desert Glacier; do see "$n theme" && tap "$n theme"; back; shot "16-$n"; tap "Themes"; adb shell input swipe 540 1700 540 700; sleep 1; done
 adb shell input swipe 540 700 540 1900; sleep 1; tap "Midnight theme"; back
 # groceries in Roman Urdu are sorted into aisles, and a tap puts one in the cart
 tap "Grocery"; see "Dairy and eggs"; shot 16x-grocery; tap "Milk, eggs"; typ "3 kg pyaz, dahi, sabun"; tap "Add to the list"; back; see "Pyaz"; see "Dahi"; tap "Pyaz"; see "in the cart"; shot 16y-grocery2; tap "Change Dahi"; shot 16z-edit; back; tap "Home"

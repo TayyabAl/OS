@@ -55,16 +55,16 @@ class Theme(val name: String, private val ac: Long, private val tint: Long, priv
     val dark = Pal(lerp(Color(0xFF101012), c(night), .34f), Color(0xFFF3F3F5), lerp(Color(0xFFA3A3AA), c(acNight), .12f), lerp(Color(0xFF2B2B2E), c(night), .5f), lerp(Color(0xFF202023), c(night), .55f), lerp(Color(0xFF1B1B1E), c(night), .5f), c(acNight), onColor(c(acNight)), true)
 }
 val Themes = listOf(
-    Theme("Midnight", 0x2C3E96, 0x8FA0DD, 0x101736, 0x9DB0FF, Scene(false, 3f, 0x070B24 to 0x2B3A7C, listOf(0x33438A, 0x22306B, 0x141F4B, 0x0A1130), orb = Light(0.76f, 0.27f, 0.075f, 0xF3EFE0, 0.5f), stars = true)),
+    Theme("Midnight", 0x2C3E96, 0x8FA0DD, 0x101736, 0x9DB0FF, Scene(false, 3f, 0x070B24 to 0x2B3A7C, listOf(0x33438A, 0x22306B, 0x141F4B, 0x0A1130), orb = Light(0.86f, 0.42f, 0.065f, 0xF3EFE0, 0.5f), stars = true)),
     Theme("Onyx", 0x17171A, 0x8A8A92, 0x1D1D20, 0xF3F3F4, Scene(true, 7f, 0x0B0B0D to 0x1B1B20, listOf(0x3A3A42, 0x26262C, 0x4A4A54, 0x1D1D22, 0x0C0C0E), glow = Light(0.8f, 0.1f, 0.9f, 0x8A8A99, 0.35f))),
     Theme("Ocean", 0x0A5CAD, 0x9CC6F5, 0x0B2A4A, 0x7CC4FF, Scene(true, 2f, 0x04264F to 0x0A5FA8, listOf(0x1279C4, 0x0A5AA0, 0x1C96CF, 0x07427F, 0x032A57), glow = Light(0.85f, 0.05f, 0.8f, 0x7FD8FF, 0.45f))),
     Theme("Aurora", 0x5B2F9E, 0xC9B2F0, 0x241640, 0xB79CFF, Scene(true, 11f, 0x160B2E to 0x3A1C66, listOf(0x7A2FA0, 0x4A2A9A, 0x1F8F9E, 0x3A1F7A, 0x1A0F3D), glow = Light(0.7f, 0.2f, 0.7f, 0x57E0C0, 0.4f))),
-    Theme("Sunset", 0xB23A52, 0xF5B7AC, 0x3A1C36, 0xFF9E8A, Scene(false, 8f, 0x3B1A4A to 0xF0805A, listOf(0xC9546A, 0x8F3A63, 0x562652, 0x2A1536), orb = Light(0.74f, 0.42f, 0.09f, 0xFFE0A8, 0.65f))),
-    Theme("Forest", 0x1F6351, 0xA9D3BC, 0x12342C, 0x86D9B8, Scene(false, 14f, 0x1C4A43 to 0x8DB8A0, listOf(0x5C917D, 0x437A69, 0x23554A, 0x0E332D), orb = Light(0.78f, 0.26f, 0.06f, 0xF7F3DC, 0.45f))),
-    Theme("Desert", 0x9A4A22, 0xF0CDA6, 0x3B2316, 0xF2B27C, Scene(true, 5f, 0x7A3F24 to 0xE9AB6B, listOf(0xD98D4E, 0xB9683A, 0xE2A35F, 0x93492B, 0x5F2B1C), orb = Light(0.82f, 0.22f, 0.055f, 0xFFF0CF, 0.6f))),
+    Theme("Sunset", 0xB23A52, 0xF5B7AC, 0x3A1C36, 0xFF9E8A, Scene(false, 8f, 0x3B1A4A to 0xF0805A, listOf(0xC9546A, 0x8F3A63, 0x562652, 0x2A1536), orb = Light(0.85f, 0.45f, 0.075f, 0xFFE0A8, 0.65f))),
+    Theme("Forest", 0x1F6351, 0xA9D3BC, 0x12342C, 0x86D9B8, Scene(false, 14f, 0x1C4A43 to 0x8DB8A0, listOf(0x5C917D, 0x437A69, 0x23554A, 0x0E332D), orb = Light(0.86f, 0.42f, 0.065f, 0xF7F3DC, 0.45f))),
+    Theme("Desert", 0x9A4A22, 0xF0CDA6, 0x3B2316, 0xF2B27C, Scene(true, 5f, 0x7A3F24 to 0xE9AB6B, listOf(0xD98D4E, 0xB9683A, 0xE2A35F, 0x93492B, 0x5F2B1C), glow = Light(0.85f, 0.05f, 0.8f, 0xFFF0CF, 0.45f))),
     Theme("Rose", 0xA93562, 0xF5BFD0, 0x431E2F, 0xFFA9C4, Scene(true, 9f, 0x7D2C4F to 0xE58BA3, listOf(0xD9708F, 0xB14A72, 0xEE9DB0, 0x8F3560, 0x5C1F44), glow = Light(0.8f, 0.05f, 0.8f, 0xFFE0DC, 0.5f))),
     Theme("Jade", 0x0B6B57, 0xA6DCCB, 0x0D3229, 0x74E0C0, Scene(true, 12f, 0x06382F to 0x15846C, listOf(0x1F9E82, 0x0F6F5B, 0x46BFA0, 0x0A4D40, 0x053029), glow = Light(0.85f, 0.05f, 0.8f, 0xC8FFE6, 0.4f))),
-    Theme("Glacier", 0x2563A0, 0xB5D5EE, 0x16304A, 0x9CCBF5, Scene(false, 21f, 0x255A8C to 0x9CC3DF, listOf(0x7FAACB, 0x5D8FB9, 0x3A6D9E, 0x1A4670), orb = Light(0.78f, 0.25f, 0.06f, 0xFFFFFF, 0.55f))))
+    Theme("Glacier", 0x2563A0, 0xB5D5EE, 0x16304A, 0x9CCBF5, Scene(false, 21f, 0x255A8C to 0x9CC3DF, listOf(0x7FAACB, 0x5D8FB9, 0x3A6D9E, 0x1A4670), orb = Light(0.86f, 0.42f, 0.065f, 0xFFFFFF, 0.55f))))
 val LocalTheme = staticCompositionLocalOf { Themes[0] }
 @Composable fun palOf(t: Theme) = if (when (Store.db.mode) { "Light" -> false; "Dark" -> true; else -> isSystemInDarkTheme() }) t.dark else t.light
 /** Is this colour light enough for dark status bar icons? */
