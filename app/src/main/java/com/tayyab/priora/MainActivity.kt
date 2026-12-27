@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     private val nav = Nav()
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); if (b == null) take(intent)
-        setContent { Look { val dark = isSystemInDarkTheme(); val onInk = !Store.db.welcomed
+        setContent { Look { val dark = isSystemInDarkTheme(); val onInk = !Store.db.welcomed && step == 0
             LaunchedEffect(dark, onInk) { val s = if (dark || onInk) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0); enableEdgeToEdge(s, s) }
             Surface(Modifier.fillMaxSize(), color = pal.bg) { if (Store.db.welcomed) Main(nav) else Welcome() } } }
     }

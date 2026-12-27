@@ -31,18 +31,21 @@ private val week = listOf(B(0, 0, 2, "red", "Board review", "10:00", true), B(0,
     B(1, 0, 1, "violet", "Gym", "7:00"), B(1, 1, 3, "mint_green", "Site visit with Ali", "11:00"), B(1, 4, 2, "orange", "Call the bank", "4:30"),
     B(2, 0, 3, "yellow", "Plan the launch", "9:00"), B(2, 3, 1, "magenta", "Dentist", "1:00"), B(2, 4, 2, "red", "Dinner, family", "8:00"))
 
+/** 0 is the dark first page, 1 the page with the name. */
+var step by mutableIntStateOf(0)
+
 @Composable fun Welcome() {
-    var step by remember { mutableIntStateOf(0) }; BackHandler(step > 0) { step = 0 }
+    BackHandler(step > 0) { step = 0 }
     AnimatedContent(step, label = "welcome") { if (it == 0) First { step = 1 } else Setup() }
 }
 
 @Composable private fun First(next: () -> Unit) = Column(Modifier.fillMaxSize().background(Ink)) {
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().clearAndSetSemantics {}) {
-        val gap = 8.dp; val w = (maxWidth - 12.dp * 2 - gap * 2) / 3; val h = (maxHeight + 10.dp) / 6
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().clipToBounds().clearAndSetSemantics {}) {
+        val gap = 8.dp; val w = (maxWidth - 12.dp * 2 - gap * 2) / 3; val h = (maxHeight + 4.dp) / 6
         week.forEachIndexed { i, b ->
             val a = remember { Animatable(0f) }; LaunchedEffect(Unit) { delay(60L + i * 55L); a.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
             val c = colorOf(b.c); val f = onColor(c)
-            Column(Modifier.offset(12.dp + (w + gap) * b.col, h * b.row - 10.dp + 36.dp * (1 - a.value)).alpha(a.value).size(w, h * b.h - gap).background(c, RoundedCornerShape(16.dp)).padding(12.dp)) {
+            Column(Modifier.offset(12.dp + (w + gap) * b.col, h * b.row + 4.dp + 36.dp * (1 - a.value)).alpha(a.value).size(w, h * b.h - gap).background(c, RoundedCornerShape(16.dp)).padding(12.dp)) {
                 Txt(b.t, 15.sp, FontWeight.SemiBold, f, max = if (b.h == 1) 1 else 3, lh = 18.sp, strike = b.done); Txt(b.s, 13.sp, c = f.copy(alpha = .8f), max = 1)
                 if (b.done && b.h > 1) { Spacer(Modifier.weight(1f)); Box(Modifier.size(26.dp).background(f, CircleShape), Alignment.Center) { Ico("check", 16.dp, c) } }
             }

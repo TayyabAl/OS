@@ -8,11 +8,11 @@ see() { for _ in $(seq 1 10); do dump; if grep -qi -- "$1" shots/ui.xml; then ec
 tap() { # tap the first thing whose text or label starts with $1
   see "$1"; read -r x y < <(python3 - "$1" <<'PY'
 import re,sys
-s=open('shots/ui.xml').read(); w=sys.argv[1].lower()
-for n in re.findall(r'<node [^>]*>',s):
-    t=[re.search(k+r'="([^"]*)"',n).group(1).lower() for k in(' text','content-desc')]
-    if any(x.startswith(w) for x in t):
-        a=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+import xml.etree.ElementTree as E
+w=sys.argv[1].lower()
+for n in E.parse('shots/ui.xml').iter('node'):
+    if any(n.get(k,'').lower().startswith(w) for k in('text','content-desc')):
+        a=list(map(int,re.findall(r'\d+',n.get('bounds')))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
   ); adb shell input tap "$x" "$y"; sleep 1.2; }
 typ() { adb shell input text "$(echo "$1" | sed 's/ /%s/g; s/#/\\#/g')"; sleep 1; }
