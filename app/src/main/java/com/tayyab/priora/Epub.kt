@@ -8,8 +8,8 @@ import java.nio.charset.CodingErrorAction
 import java.util.zip.ZipFile
 
 /** A paragraph, heading, picture or line of a book. [spans] are start, end and style (1 bold, 2 italic). */
-class Block(val kind: Int, val text: String, val spans: List<Triple<Int, Int, Int>> = emptyList()) { companion object { const val P = 0; const val H1 = 1; const val H2 = 2; const val PIC = 3; const val LINE = 4 } }
-class Story(val title: String, val author: String, val blocks: List<Block>, /** The path of the cover inside the file. */ val cover: String?)
+class Para(val kind: Int, val text: String, val spans: List<Triple<Int, Int, Int>> = emptyList()) { companion object { const val P = 0; const val H1 = 1; const val H2 = 2; const val PIC = 3; const val LINE = 4 } }
+class Story(val title: String, val author: String, val blocks: List<Para>, /** The path of the cover inside the file. */ val cover: String?)
 
 object Epub {
     private const val MAX = 24 * 1024 * 1024
@@ -26,7 +26,7 @@ object Epub {
         val spine = Regex("<(?:\\w+:)?itemref\\s[^>]*>").findAll(opf).mapNotNull { by[attr(it.value, "idref")] }.toList()
         fun meta(k: String) = Regex("<dc:$k[^>]*>(.*?)</dc:$k>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(opf)?.let { plain(it.groupValues[1].replace(Regex("<[^>]+>"), "")).trim() } ?: ""
         val cover = items.firstOrNull { "cover-image" in (attr(it, "properties") ?: "") }?.let { path(dir, attr(it, "href") ?: "") } ?: Regex("<meta\\s[^>]*>").findAll(opf).firstOrNull { attr(it.value, "name") == "cover" }?.let { by[attr(it.value, "content")] }?.takeIf(::isPic) ?: items.firstOrNull { "cover" in (attr(it, "id") ?: "").lowercase() && isPic(attr(it, "href") ?: "") }?.let { path(dir, attr(it, "href")!!) }
-        val l = ArrayList<Block>(); spine.forEach { p -> z.bytes(p)?.let { b -> val x = blocks(text(b), p.substringBeforeLast('/', "")); if (x.isNotEmpty()) { if (l.isNotEmpty() && l.last().kind != Block.LINE) l += Block(Block.LINE, ""); l += x } } }
+        val l = ArrayList<Para>(); spine.forEach { p -> z.bytes(p)?.let { b -> val x = blocks(text(b), p.substringBeforeLast('/', "")); if (x.isNotEmpty()) { if (l.isNotEmpty() && l.last().kind != Para.LINE) l += Para(Para.LINE, ""); l += x } } }
         Story(meta("title"), meta("creator"), l, cover) }
     private fun isPic(s: String) = s.substringAfterLast('.').lowercase() in listOf("jpg", "jpeg", "png", "gif", "webp")
 
@@ -35,13 +35,13 @@ object Epub {
 
     private val BREAKS = setOf("p", "div", "section", "article", "body", "blockquote", "li", "ul", "ol", "dl", "dt", "dd", "tr", "table", "pre", "br", "figure", "figcaption", "header", "footer", "aside", "h1", "h2", "h3", "h4", "h5", "h6")
     /** The readable parts of a page, in order. */
-    fun blocks(html: String, dir: String): List<Block> { val h = Regex("<!--.*?-->|<head[\\s>].*?</head>|<style[\\s>].*?</style>|<script[\\s>].*?</script>|<\\?.*?\\?>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)).replace(html, " ")
-        val out = ArrayList<Block>(); val t = StringBuilder(); val sp = ArrayList<Triple<Int, Int, Int>>(); var bold = 0; var ital = 0; var head = 0; var item = false
-        fun flush() { val n = t.trimEnd().length; if (n > 0) { val pre = if (item) "• " else ""; val k = pre.length; out += Block(if (head in 1..2) Block.H1 else if (head > 2) Block.H2 else Block.P, pre + t.substring(0, n), if (head > 0) emptyList() else sp.filter { it.first < n }.map { Triple(it.first + k, minOf(it.second, n) + k, it.third) }); item = false }; t.setLength(0); sp.clear() }
+    fun blocks(html: String, dir: String): List<Para> { val h = Regex("<!--.*?-->|<head[\\s>].*?</head>|<style[\\s>].*?</style>|<script[\\s>].*?</script>|<\\?.*?\\?>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)).replace(html, " ")
+        val out = ArrayList<Para>(); val t = StringBuilder(); val sp = ArrayList<Triple<Int, Int, Int>>(); var bold = 0; var ital = 0; var head = 0; var item = false
+        fun flush() { val n = t.trimEnd().length; if (n > 0) { val pre = if (item) "• " else ""; val k = pre.length; out += Para(if (head in 1..2) Para.H1 else if (head > 2) Para.H2 else Para.P, pre + t.substring(0, n), if (head > 0) emptyList() else sp.filter { it.first < n }.map { Triple(it.first + k, minOf(it.second, n) + k, it.third) }); item = false }; t.setLength(0); sp.clear() }
         var i = 0; while (i < h.length) { if (h[i] == '<') { val e = h.indexOf('>', i).let { if (it < 0) h.length - 1 else it }; val tag = h.substring(i + 1, e); i = e + 1; val close = tag.startsWith("/"); val n = tag.trimStart('/').takeWhile { !it.isWhitespace() && it != '/' }.lowercase().substringAfter(':'); val d = if (close) -1 else if (tag.endsWith("/")) 0 else 1
                 if (n in BREAKS) { flush(); if (n == "li" && !close) item = true; if (n.length == 2 && n[0] == 'h' && n[1].isDigit()) head = if (close || d == 0) 0 else n[1] - '0' }
-                else when (n) { "b", "strong" -> bold = maxOf(0, bold + d); "i", "em", "cite" -> ital = maxOf(0, ital + d); "hr" -> { flush(); if (out.isNotEmpty()) out += Block(Block.LINE, "") }
-                    "img", "image" -> (attr(tag, "src") ?: attr(tag, "href"))?.let { if (isPic(it)) { flush(); out += Block(Block.PIC, path(dir, it)) } } } }
+                else when (n) { "b", "strong" -> bold = maxOf(0, bold + d); "i", "em", "cite" -> ital = maxOf(0, ital + d); "hr" -> { flush(); if (out.isNotEmpty()) out += Para(Para.LINE, "") }
+                    "img", "image" -> (attr(tag, "src") ?: attr(tag, "href"))?.let { if (isPic(it)) { flush(); out += Para(Para.PIC, path(dir, it)) } } } }
             else { val e = h.indexOf('<', i).let { if (it < 0) h.length else it }; val a = t.length; for (c in plain(h.substring(i, e))) if (c.isWhitespace() || c == '\u00a0') { if (t.isNotEmpty() && t.last() != ' ') t.append(' ') } else t.append(c); i = e
                 val st = (if (bold > 0) 1 else 0) or (if (ital > 0) 2 else 0); if (st != 0 && t.length > a) sp += Triple(a, t.length, st) } }
         flush(); return out }
@@ -52,6 +52,6 @@ object Epub {
         return runCatching { Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(b)).toString() }.getOrElse { String(b, Charset.forName("windows-1252")) } }
     private val CHAPTER = Regex("^(chapter|part|book|prologue|epilogue|introduction|preface|باب|حصہ)\\b.*", RegexOption.IGNORE_CASE)
     /** A plain text file. Lines cut to a fixed width are joined again. */
-    fun plainText(s: String): List<Block> { val t = s.replace("\r\n", "\n").replace('\r', '\n'); val gaps = Regex("\n[ \t]*\n+"); val l = t.split(gaps); val parts = if (l.size > 1 && t.length / l.size < 3000) l.map { p -> p.trim().replace(Regex("\\s*\n\\s*"), " ") } else t.split('\n').map { it.trim() }
-        return parts.filter { it.isNotEmpty() }.flatMap { p -> if (p.length < 6000) listOf(p) else p.chunked(3000) }.map { Block(if (it.length < 60 && CHAPTER.matches(it)) Block.H1 else Block.P, it) } }
+    fun plainText(s: String): List<Para> { val t = s.replace("\r\n", "\n").replace('\r', '\n'); val gaps = Regex("\n[ \t]*\n+"); val l = t.split(gaps); val parts = if (l.size > 1 && t.length / l.size < 3000) l.map { p -> p.trim().replace(Regex("\\s*\n\\s*"), " ") } else t.split('\n').map { it.trim() }
+        return parts.filter { it.isNotEmpty() }.flatMap { p -> if (p.length < 6000) listOf(p) else p.chunked(3000) }.map { Para(if (it.length < 60 && CHAPTER.matches(it)) Para.H1 else Para.P, it) } }
 }

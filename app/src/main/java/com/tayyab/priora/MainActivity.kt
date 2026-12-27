@@ -39,7 +39,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** Pages that lie on the wallpaper. */
-val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk", "habits", "notes", "review", "books")
+val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk", "habits", "notes", "review", "books", "studio", "interview")
 val Tabs = listOf(Triple("home", "My Day", "sun"), Triple("calendar", "Calendar", "calendar-days"), Triple("projects", "Lists", "list-checks"), Triple("focus", "Focus", "timer"), Triple("more", "More", "ellipsis"))
 
 data class Place(val name: String, val id: String = "")
@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(b); if (b == null) take(intent)
         setContent { Look { val first = !Store.db.welcomed && step == 0
             val wall = Store.db.welcomed && !Lock.shut && nav.here.name in Walls
-            val top = if (first || wall && pale(pal.onWall)) Color.Black else if (wall) Color.White else if (nav.here.name == "read") papers().bg else pal.bg; val low = if (first || wall && nav.here.name == "desk" && pale(pal.onWall)) Color.Black else if (nav.here.name == "read") papers().bg else pal.bg
+            val top = if (first || wall && pale(pal.onWall)) Color.Black else if (wall) Color.White else under(nav.here.name); val low = if (first || wall && nav.here.name == "desk" && pale(pal.onWall)) Color.Black else under(nav.here.name)
             fun bar(c: Color) = if (pale(c)) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
             LaunchedEffect(top, low) { enableEdgeToEdge(bar(top), bar(low)) }
             Surface(Modifier.fillMaxSize(), color = pal.bg) { if (!Store.db.welcomed) Welcome() else if (Lock.shut) LockScreen() else Main(nav) } } }
@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable fun Main(nav: Nav) {
     BackHandler(nav.stack.size > 1 || nav.root != "home") { nav.back() }
-    val sys = WindowInsets.systemBars.asPaddingValues(); val here = nav.here.name; val bar = here !in listOf("task", "desk", "note", "draw", "read"); val wall = here in Walls
+    val sys = WindowInsets.systemBars.asPaddingValues(); val here = nav.here.name; val bar = here !in listOf("task", "desk", "note", "draw", "read", "rec", "take"); val wall = here in Walls
     val add = here in listOf("home", "list", "label", "project"); val low = sys.calculateBottomPadding()
     var barH by remember { mutableStateOf(0.dp) }; val den = LocalDensity.current
     val pad = PaddingValues(top = sys.calculateTopPadding(), bottom = if (bar) barH + 16.dp else low + 24.dp)
@@ -91,10 +91,10 @@ class MainActivity : ComponentActivity() {
         if (wall) Box(Modifier.fillMaxSize().padding(bottom = if (here == "desk") 0.dp else tabH() + low).wall(LocalTheme.current))
         AnimatedContent(nav.here, transitionSpec = { fadeIn(tween(170, 70)) togetherWith fadeOut(tween(70)) }, label = "place") { p -> val w = p.name in Walls; CompositionLocalProvider(LocalCard provides w) { Box(Modifier.fillMaxSize().background(if (w) Color.Transparent else pal.bg)) { when (p.name) {
             "home" -> Home(nav, pad); "calendar" -> Calendar(nav, pad); "projects" -> Projects(nav, pad); "grocery" -> Groceries(nav, pad); "claude" -> ClaudeView(nav, pad); "me" -> Me(nav, pad); "themes" -> ThemesView(nav, pad); "filter" -> Search(nav, pad, Store.db.filters.firstOrNull { it.name == p.id }); "search" -> Search(nav, pad)
-            "focus" -> FocusView(nav, pad); "more" -> More(nav, pad); "desk" -> Desk(nav); "counter" -> CounterPage(p.id, nav, pad); "security" -> Security(nav, pad); "backup" -> Backup(nav, pad); "habits" -> HabitsPage(nav, pad); "notes" -> NotesPage(nav, pad); "note" -> NotePage(p.id, nav, pad); "draw" -> DrawPage(p.id, nav, pad); "books" -> Shelf(nav, pad); "read" -> ReadPage(p.id, nav, pad); "review" -> ReviewPage(nav, pad); "report" -> ReportPage(nav, pad)
+            "focus" -> FocusView(nav, pad); "more" -> More(nav, pad); "desk" -> Desk(nav); "counter" -> CounterPage(p.id, nav, pad); "security" -> Security(nav, pad); "backup" -> Backup(nav, pad); "habits" -> HabitsPage(nav, pad); "notes" -> NotesPage(nav, pad); "note" -> NotePage(p.id, nav, pad); "draw" -> DrawPage(p.id, nav, pad); "books" -> Shelf(nav, pad); "read" -> ReadPage(p.id, nav, pad); "studio" -> StudioPage(nav, pad); "interview" -> InterviewPage(nav, pad); "rec" -> RecPage(p.id, nav, pad); "take" -> TakePage(p.id.substringAfter(':'), p.id.substringBefore(':'), nav, pad); "review" -> ReviewPage(nav, pad); "report" -> ReportPage(nav, pad)
             "list" -> SmartList(p.id, nav, pad); "label" -> LabelList(p.id, nav, pad); "project" -> ProjectView(p.id, nav, pad); "task" -> TaskView(p.id, nav, pad) } } } }
         // Lists scroll behind the clock without showing through it.
-        if (!wall && here != "read") Box(Modifier.fillMaxWidth().height(sys.calculateTopPadding()).background(pal.bg))
+        if (!wall && here != "read" && here != "take") Box(Modifier.fillMaxWidth().height(sys.calculateTopPadding()).background(pal.bg))
         Column(Modifier.align(Alignment.BottomCenter).imePadding()) {
             Note()
             if (bar) Column(Modifier.onSizeChanged { barH = with(den) { it.height.toDp() } }) {
@@ -109,6 +109,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** What lies behind the clock on pages with a colour of their own. */
+@Composable private fun under(n: String) = when (n) { "read" -> papers().bg; "take" -> StageBg; else -> pal.bg }
 private fun tabH() = 64.dp
 
 /** A short message at the bottom, with Undo when there is something to undo. */

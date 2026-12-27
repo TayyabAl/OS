@@ -51,6 +51,9 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // The Studio: the camera with a script on top, and QR codes.
+    for (x in listOf("camera2", "lifecycle", "video", "view")) implementation("androidx.camera:camera-$x:1.4.1")
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
