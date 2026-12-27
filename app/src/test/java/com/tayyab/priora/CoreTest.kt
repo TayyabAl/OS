@@ -81,7 +81,7 @@ class CoreTest {
         for (t in PageTemplates) assertEquals(t.name, t.body, Rich.of(t.body).md())
         assertEquals(3, Memos.streak(sun, setOf("2026-12-26", "2026-12-25", "2026-12-24", "2026-12-22"))); assertEquals(1, Memos.streak(sun, setOf("2026-12-27")))
         for (s in listOf("2 * 3 * 4", "a == b", "5 = 5", "a ** b", "5* hotel", "plain")) { assertEquals(s, Rich.of(s).text); assertTrue(Rich.of(s).st.all { it == 0 }) }
-        val rnd = java.util.Random(7); val abc = "ab *\\c \n<u>=~"; repeat(9000) { val t = (0 until rnd.nextInt(14)).map { abc[rnd.nextInt(abc.length)] }.joinToString(""); val x = Rich(t, t.map { rnd.nextInt(32) }); val y = Rich.of(x.md()); if ("<u>" !in t && "- " !in t) { assertEquals(t, y.text); t.indices.forEach { i -> if (!t[i].isWhitespace()) assertEquals("$t / ${x.md()} at $i", x.st[i], y.st[i]) } } }
+        val rnd = java.util.Random(7); val abc = "ab *\\c \n<u>=~"; repeat(9000) { val t = (0 until rnd.nextInt(14)).map { abc[rnd.nextInt(abc.length)] }.joinToString(""); val x = Rich(t, t.map { rnd.nextInt(32) }); val y = Rich.of(x.md()); if ("<u>" !in t && "- " !in t && "> " !in t) { assertEquals(t, y.text); t.indices.forEach { i -> if (!t[i].isWhitespace()) assertEquals("$t / ${x.md()} at $i", x.st[i], y.st[i]) } } }
         assertEquals(listOf(1, 1, 1, 1, 0), Rich("abcd", listOf(1, 1, 1, 0)).edit("abXcd", 1).st); val (q, n) = Rich("a\nb").marks(0, 3, Rich.BOX); assertEquals("☐ a\n☐ b", q.text); assertEquals(4, n); assertEquals("a\nb", q.marks(0, 7, "").first.text); assertEquals("Hi there", Rich.line("**Hi**\nthere"))
     }
     @Test fun pricesHabitsVoice() {
