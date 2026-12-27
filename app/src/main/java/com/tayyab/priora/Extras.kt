@@ -41,7 +41,7 @@ object Att {
     fun uri(c: Context, f: File): Uri = FileProvider.getUriForFile(c, "${c.packageName}.files", f)
     fun fresh(ext: String) = UUID.randomUUID().toString() + "." + ext
     /** The stored name, or null when it can't be read or is larger than [max]. */
-    fun take(c: Context, u: Uri, max: Long = MAX): String? { var name = "File"; runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0) ?: name } }
+    fun take(c: Context, u: Uri, max: Long = MAX): String? { var name = u.takeIf { it.scheme == "file" }?.lastPathSegment ?: "File"; runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0) ?: name } }
         val ext = name.substringAfterLast('.', "").lowercase().filter(Char::isLetterOrDigit).take(8).ifEmpty { MimeTypeMap.getSingleton().getExtensionFromMimeType(c.contentResolver.getType(u)) ?: "bin" }; val s = fresh(ext); val f = File(dir, s)
         val ok = runCatching { c.contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { o -> val b = ByteArray(65536); var n = 0L; while (true) { val r = i.read(b); if (r < 0) break; n += r; require(n <= max); o.write(b, 0, r) } } } }.isSuccess
         if (!ok) { f.delete(); return null }; return s + "|" + name.replace('|', ' ') }

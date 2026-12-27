@@ -34,6 +34,7 @@ tap "Your name"; typ "Tayyab"; back
 up; tap "Look around with sample"; sleep 2; dump; if grep -q "Allow" shots/ui.xml; then tap "Allow"; fi
 see "My Day"; see "Good "; sleep 1; shot 03-myday
 
+if [ "${1:-a}" = a ]; then
 # a task in Roman Urdu with a description: the time, priority and project are understood
 tap "Add a task"; sleep 1; shot 04-add-empty; typ "Ali ko call kal 5 baje p1 #Work"; see "5:00 PM"; see "High priority"; tap "Add a description"; typ "Ask about the price"; shot 05-add
 tap "Full screen"; tap "Bold"; typ " today"; tap "Bullets"; shot 05b-full; back; see "Subtasks"; tap "Add a subtask"; tap "Subtask"; typ "Find his number"; back; tap "Describe this subtask"; tap "Description of the subtask"; typ "Look in the old phone"; back; shot 05c-subtask
@@ -54,18 +55,6 @@ tap "More"; see "Groceries"; shot 23-more; tap "Groceries"; see "Dairy and eggs"
 tap "Notes and diary"; tap "New notebook"; tap "Notebook name"; typ "Work"; back; tap "Create notebook"; see "Work"; tap "New page"; see "Meeting"; shot 24c-templates; tap "Meeting"; see "Decided"; shot 24d-page
 tap "Write here"; typ " Client said yes"; tap "Bold"; back; shot 24e-page2; tap "Add to the page"; tap "Drawing or handwriting"; adb shell input swipe 150 500 500 800 400; adb shell input swipe 500 500 150 800 400; shot 24f-draw; tap "Done"; see "Meeting"; up; up; shot 24g-page3; back
 see "Meeting"; shot 24h-notes; tap "Diary"; see "Tap to write"; tap "Good"; shot 24i-diary; tap "Tap to write"; tap "What happened today?"; typ "A calm and useful day"; back; shot 24j-diarypage; back; see "A calm and useful day"; back; see "Habits"
-# books: one through the file picker, one opened from outside
-python3 .github/books.py; adb push /tmp/morning.epub /sdcard/Download/ >/dev/null; adb push /tmp/plan.pdf /data/local/tmp/plan.pdf >/dev/null; adb shell chmod 644 /data/local/tmp/plan.pdf; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/morning.epub >/dev/null
-tap "Library"; see "Add your first book"; shot 24k-library; tap "Add a book"; sleep 3; shot 24l-picker; tap "morning.epub"; sleep 2; see "The Morning Walk"; tap "The Morning Walk"; see "Chapter One"; shot 24m-book; tap "Text and paper"; tap "Sepia"; tap "Larger"; tap "Larger"; shot 24n-look; back; shot 24o-sepia
-tap "Read aloud"; sleep 2; shot 24p-aloud; dump; grep -q "Stop reading aloud" shots/ui.xml && tap "Stop reading aloud"; tap "Bookmark this page"; adb shell input swipe 300 760 300 760 900; sleep 1; see "Keep in Notes"; shot 24q-line; tap "Highlight"; adb shell input swipe 300 760 300 760 900; tap "Keep in Notes"; up; up; tap "Contents and marks"; see "Chapter Two"; shot 24r-contents; tap "Chapter Two"; see "صبح"; shot 24s-urdu; tap "Search in the book"; tap "Word or line"; typ "river"; back; see "river"; shot 24t-find; back; back; see "Go on reading"; shot 24u-shelf
-adb shell am start -W -n $P/.MainActivity -a android.intent.action.VIEW -d file:///data/local/tmp/plan.pdf -t application/pdf >/dev/null; sleep 3; see "Page 1"; shot 24v-pdf; adb shell input tap 360 800; sleep .05; adb shell input tap 360 800; sleep 2; shot 24w-zoom; tap "Text and paper"; tap "Night"; back; up; shot 24x-night; back; see "Go on reading"; shot 24y-shelf2; back; see "Habits"
-# the studio: sound, camera, screen, and the PDF with links
-for x in RECORD_AUDIO CAMERA; do adb shell pm grant $P android.permission.$x; done
-tap "Studio"; see "Interview practice"; shot 24A-studio; tap "Audio"; tap "Write a script"; tap "Start from an example"; shot 24B-script; tap "Save the script"; see "Script speed"; tap "Start recording"; sleep 5; shot 24C-audio; tap "Stop recording"; see "Paste the link"; shot 24D-rec; tap "Play"; sleep 1; up; adb shell am broadcast -a x >/dev/null
-tap "Paste the link"; tap "https://"; typ "https://drive.google.com/file/d/test/view"; back; tap "Save"; sleep 1; tap "Make the PDF"; see "Your details"; shot 24E-details; tap "Phone"; typ "0300-0000000"; tap "Email"; typ "test@example.com"; back; tap "Save"; sleep 3; shot 24F-share; adb root >/dev/null; sleep 3; adb wait-for-device; F=$(adb shell ls /data/data/$P/cache/share/ | tr -d '\r' | grep -i intro.*pdf); adb pull "/data/data/$P/cache/share/$F" shots/intro.pdf || BAD=$((BAD+1)); back; back
-see "Recordings"; tap "Video"; sleep 3; tap "Start recording"; sleep 5; shot 24G-video; tap "Stop recording"; see "Script"; shot 24H-videorec; tap "Play"; sleep 2; shot 24I-play; back
-tap "Screen"; sleep 1; tap "Start recording"; sleep 2; shot 24J-ask; dump; if grep -q "A single app" shots/ui.xml; then tap "A single app"; sleep 1; tap "Entire screen"; sleep 1; fi; dump; if grep -q 'text="Start now"' shots/ui.xml; then tap "Start now"; else tap "Start"; fi; sleep 5; adb shell dumpsys notification --noredact | grep -q "Recording the screen" && echo "Seen: recording notification" || { echo "Not on screen: recording notification"; BAD=$((BAD+1)); }
-back; see "Recording the screen"; shot 24K-live; tap "Stop"; sleep 2; shot 24L-recs; tap "Interview practice"; see "Tell me about yourself"; shot 24M-interview; tap "Tell me about yourself"; shot 24N-question; back; back; back; see "Habits"
 tap "Habits"; tap "New habit"; tap "Habit, such as"; typ "Morning walk"; back; shot 25a-habit; tap "Create habit"; see "Morning walk"; tap "Morning walk, Today"; see "1 of 1 done today"; shot 25b-habits; back
 tap "Daily review"; see "Tomorrow"; shot 25c-review; back; up; tap "Monthly report"; see "Tasks finished"; shot 25d-report; back
 tap "Lists"; up; up; tap "Start from a template"; shot 25e-templates; tap "Job interview"; see "Read about the company"; shot 25f-project; tap "More"
@@ -75,7 +64,7 @@ up; for n in Strategy Horizon Valley Study Grove Summit; do dump; if ! grep -q "
 adb shell cmd uimode night yes; sleep 2; tap "My Day"; shot 28-dark; adb shell cmd uimode night no; sleep 2
 tap "Themes"; tap "Emerald theme"; tap "More"; tap "Claude"; see "API token"; shot 29-claude; back
 # a PIN: set, asked for after a full stop, wrong one refused, right one opens
-tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; up; tap "Backup"; see "Daily copies"; back; up; tap "Settings"; up; see "Keep ringing"; back
+tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; up; up; tap "Backup"; see "Daily copies"; back; up; tap "Settings"; up; see "Keep ringing"; back
 adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; see "Enter your PIN"; for d in 1 1 1 1; do tap "$d"; done; see "Wrong PIN"
 for d in 2 5 8 0; do tap "$d"; done; see "My Day"
 tap "Calendar"; tap "Day"; tap "Next day"; up; see "Ali ko call"; tap "Ali ko call"; see "Ask about the price"; shot 29b-task; up; up; see "Find his number"; see "Photo or file"; shot 29c-subtasks; back
@@ -86,6 +75,27 @@ adb shell input keyevent HOME; adb root >/dev/null; sleep 3; adb wait-for-device
 adb shell settings put global auto_time 0
 adb shell date "$(date -u -d tomorrow +%m%d)1659$(date -u -d tomorrow +%Y).45"; sleep 35
 adb shell cmd statusbar expand-notifications; sleep 2; shot 30-ring; adb shell dumpsys notification --noredact | grep -q "android.title=String (Ali ko call)" && echo "Seen: reminder" || { echo "Not on screen: reminder"; BAD=$((BAD+1)); }
+else
+tap "More"
+# books: one through the file picker, one opened from outside
+python3 .github/books.py; adb push /tmp/morning.epub /sdcard/Download/ >/dev/null; adb push /tmp/plan.pdf /data/local/tmp/plan.pdf >/dev/null; adb shell chmod 644 /data/local/tmp/plan.pdf; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/morning.epub >/dev/null
+tap "Library"; see "Add your first book"; shot 24k-library; tap "Add a book"; sleep 3; shot 24l-picker; tap "morning.epub"; sleep 2; see "The Morning Walk"; tap "The Morning Walk"; see "Chapter One"; shot 24m-book; tap "Text and paper"; tap "Sepia"; tap "Larger"; tap "Larger"; shot 24n-look; back; shot 24o-sepia
+tap "Read aloud"; sleep 2; shot 24p-aloud; dump; grep -q "Stop reading aloud" shots/ui.xml && tap "Stop reading aloud"; tap "Bookmark this page"; adb shell input swipe 300 760 300 760 900; sleep 1; see "Keep in Notes"; shot 24q-line; tap "Highlight"; adb shell input swipe 300 760 300 760 900; tap "Keep in Notes"; up; up; tap "Contents and marks"; see "Chapter Two"; shot 24r-contents; tap "Chapter Two"; see "صبح"; shot 24s-urdu; tap "Search in the book"; tap "Word or line"; typ "river"; back; see "river"; shot 24t-find; back; back; see "Go on reading"; shot 24u-shelf
+adb shell am start -W -n $P/.MainActivity -a android.intent.action.VIEW -d file:///data/local/tmp/plan.pdf -t application/pdf >/dev/null; sleep 3; see "Page 1"; shot 24v-pdf; adb shell input tap 360 800; sleep .05; adb shell input tap 360 800; sleep 2; shot 24w-zoom; tap "Text and paper"; tap "Night"; back; up; shot 24x-night; back; see "Go on reading"; shot 24y-shelf2; back; see "Habits"
+# life
+tap "Life"; see "For today"; shot 24a1-life; tap "For today"; tap "Keep this line"; see "Kept"; shot 24a2-lines; back; tap "Last time"; tap "Add the first one"; tap "Went to Islamabad"; shot 24a3-new; tap "Start counting"; see "Just now"; tap "Went to Islamabad"; see "Usually\|All times"; shot 24a4-since; back; back
+tap "Dates"; tap "Add a date"; tap "Whose birthday?"; typ "Ammi"; back; shot 24a5-date; up; tap "Save"; see "Tomorrow"; shot 24a6-dates; back; tap "Memories"; see "Bring back your photos"; shot 24a7-memories; back
+tap "Trips"; tap "Plan a trip"; tap "Place, such as"; typ "Hunza"; back; tap "Create the trip"; see "Day 1"; tap "Add to day 1"; tap "Place or plan"; typ "Attabad Lake"; back; tap "Save"; see "Attabad Lake"; shot 24a8-trip; tap "Packing"; see "ID card"; shot 24a9-packing; tap "Money"; shot 24b1-money; back; shot 24b2-trips; back
+up; tap "Calories"; tap "Add to Lunch"; tap "Chicken biryani"; tap "Roti"; back; see "620"; shot 24b3-food; back; up; tap "Private"; see "Set a PIN first"; shot 24b4-private; back; back; see "Studio"
+# the studio: sound, camera, screen, and the PDF with links
+for x in RECORD_AUDIO CAMERA; do adb shell pm grant $P android.permission.$x; done
+tap "Studio"; see "Interview practice"; shot 24A-studio; tap "Audio"; tap "Write a script"; tap "Start from an example"; shot 24B-script; tap "Save the script"; see "Script speed"; tap "Start recording"; sleep 5; shot 24C-audio; tap "Stop recording"; see "Pause\|Play"; shot 24D-rec; tap "Play"; sleep 1; up
+tap "Paste the link"; tap "https://"; typ "https://drive.google.com/file/d/test/view"; back; tap "Save"; sleep 1; tap "Make the PDF"; see "Your details"; shot 24E-details; tap "Phone"; typ "0300-0000000"; tap "Email"; typ "test@example.com"; back; tap "Save"; sleep 3; shot 24F-share; adb root >/dev/null; sleep 3; adb wait-for-device; F=$(adb shell ls /data/data/$P/cache/share/ | tr -d '\r' | grep -i intro.*pdf); adb pull "/data/data/$P/cache/share/$F" shots/intro.pdf || BAD=$((BAD+1)); back; back
+see "Recordings"; tap "Video"; sleep 3; tap "Start recording"; sleep 5; shot 24G-video; tap "Stop recording"; see "Script"; shot 24H-videorec; tap "Play"; sleep 2; shot 24I-play; back
+tap "Screen"; sleep 1; tap "Start recording"; sleep 2; shot 24J-ask; dump; if grep -q "A single app" shots/ui.xml; then tap "A single app"; sleep 1; tap "Entire screen"; sleep 1; fi; dump; if grep -q 'text="Start now"' shots/ui.xml; then tap "Start now"; else tap "Start"; fi; sleep 5; adb shell dumpsys notification --noredact | grep -q "Recording the screen" && echo "Seen: recording notification" || { echo "Not on screen: recording notification"; BAD=$((BAD+1)); }
+back; see "Recording the screen"; shot 24K-live; tap "Stop"; sleep 2; shot 24L-recs; tap "Interview practice"; see "Tell me about yourself"; shot 24M-interview; tap "Tell me about yourself"; shot 24N-question; back; back; back; see "Habits"
+tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; tap "Life"; up; tap "Private"; for d in 2 5 8 0; do tap "$d"; done; see "Period"; tap "Add something"; tap "Time together"; tap "Start counting"; see "Just now"; tap "Private" ; tap "It started"; tap "Set"; see "Next in about"; up; tap "Last period"; tap "Set"; see "0 weeks"; back; see "Affirmations\|For today"; adb shell input keyevent HOME; adb logcat -d | grep -i "time together" && { echo "Errors found: a private title in the log"; BAD=$((BAD+1)); }
+fi
 adb logcat -d > shots/logcat.txt
 if grep -E "FATAL EXCEPTION|ANR in $P|E Priora" shots/logcat.txt; then echo "Errors found"; exit 1; fi
 if [ $BAD -gt 0 ]; then echo "Errors found: $BAD steps failed"; exit 1; fi

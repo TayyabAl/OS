@@ -31,6 +31,7 @@ import java.time.LocalTime
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
         item("next") { NextCard(nav) }
         item("habits") { HabitRow(nav) }
+        item("life") { LifeCard(nav) }
         if (LocalTime.now().hour >= 20 && db.evening && (today.isNotEmpty() || done.isNotEmpty())) item("eve") { Card { Row(Modifier.fillMaxWidth().clickable { nav.go("review") }.padding(horizontal = 16.dp, vertical = 9.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Ico("moon", 22.dp, pal.ac); Column(Modifier.weight(1f)) { Txt("Close the day", 16.sp, FontWeight.SemiBold); Txt("See what is done and move the rest", 14.sp, c = pal.mut) }; Ico("chevron-right", 18.dp, pal.mut) } } }
         item("sample") { SampleBar() }
         if (late.isNotEmpty()) {

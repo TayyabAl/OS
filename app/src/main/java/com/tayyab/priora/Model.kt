@@ -57,6 +57,15 @@ data class Habit(val id: String, val name: String, val color: String = "green", 
 data class Memo(val id: String, val title: String = "", val body: String = "", val at: Long = 0, val pin: Boolean = false, val color: String = "", val day: String = "", val mood: Int = 0,
     val book: String = "", /** The page this page lies in. */ val parent: String = "", val icon: String = "", /** A wallpaper's name, or one of [files]. */ val cover: String = "",
     val tags: List<String> = emptyList(), val files: List<String> = emptyList(), val arch: Boolean = false, /** When it was thrown away. It is kept for 30 days. */ val trash: Long = 0, val lock: Boolean = false, /** The meeting this page was written in. */ val task: String = "")
+/** Something that was done, and when. A [secret] one is only seen behind the PIN. */
+data class Since(val id: String, val title: String, val icon: String = "📍", val color: String = "teal", /** Moments in milliseconds, the newest first. */ val log: List<Long> = emptyList(), /** Remind after so many days, 0 for never. */ val every: Int = 0, val secret: Boolean = false)
+/** A birthday, an anniversary, or any day to count down to. */
+data class Big(val id: String, val title: String, val date: String, val kind: String = "until", val time: String = "", val icon: String = "🎂", /** Days before to remind. */ val rem: List<Int> = listOf(0, 1, 7))
+data class Meal(val day: String, val name: String, val kcal: Int, val slot: String, val id: String = "")
+data class Bit(val text: String, val done: Boolean = false, val day: Int = 0, val time: String = "", val cost: Double = 0.0, val id: String = "")
+data class Trip(val id: String, val name: String, val from: String, val to: String, val budget: Double = 0.0, val plan: List<Bit> = emptyList(), val pack: List<Bit> = emptyList(), val book: List<Bit> = emptyList(), val spent: List<Bit> = emptyList())
+/** First and last day of a period. */
+data class Flow(val from: String, val to: String = "")
 /** A script with its recording. [kind] is audio, video or screen, and empty until something is recorded. */
 data class Rec(val id: String, val title: String, val script: String = "", val file: String = "", val kind: String = "", val secs: Int = 0, val at: Long = 0, /** Where it can be heard online. */ val link: String = "", /** An answer to an interview question. */ val ask: Boolean = false)
 /** What stands at the top of a PDF with a recording. */
@@ -122,6 +131,19 @@ data class Db(
     val contact: Contact = Contact(),
     /** How fast a script moves while recording, 0 to 5. */
     val pace: Int = 2,
+    val since: List<Since> = emptyList(),
+    val bigs: List<Big> = emptyList(),
+    val meals: List<Meal> = emptyList(),
+    val kcal: Int = 2000,
+    val trips: List<Trip> = emptyList(),
+    val flows: List<Flow> = emptyList(),
+    /** The expected birth day of a baby, or empty. */
+    val baby: String = "",
+    /** The user's own affirmations, those they keep, and when one is sent. */
+    val lines: List<String> = emptyList(),
+    val loved: List<String> = emptyList(),
+    val lineAt: String = "07:30",
+    val lineHome: Boolean = true,
     /** What the groceries may cost. */
     val shopMax: Double = 0.0,
     val photo: String = "", val photoPale: Boolean = false, val photoAc: Long = 0x2C3E96,
@@ -185,6 +207,12 @@ fun Db.json(forBackup: Boolean = false) = JSONObject().apply {
     put("books", JSONArray(books.map { JSONObject().put("id", it.id).put("name", it.name).put("icon", it.icon).put("color", it.color) })); put("rows", rows)
     put("reads", JSONArray(reads.map { JSONObject().put("id", it.id).put("title", it.title).put("author", it.author).put("file", it.file).put("kind", it.kind).put("cover", it.cover).put("pos", it.pos).put("total", it.total).put("at", it.at).put("added", it.added).put("done", it.done).put("note", it.note).put("marks", JSONArray(it.marks.map { k -> JSONObject().put("pos", k.pos).put("text", k.text).put("lit", k.lit).put("at", k.at) })) }))
     put("readDays", JSONObject(readDays)); put("readGoal", readGoal); put("readSize", readSize); put("paper", paper); put("serif", serif); put("pace", pace)
+    put("since", JSONArray(since.map { JSONObject().put("id", it.id).put("title", it.title).put("icon", it.icon).put("color", it.color).put("log", JSONArray(it.log)).put("every", it.every).put("secret", it.secret) }))
+    put("bigs", JSONArray(bigs.map { JSONObject().put("id", it.id).put("title", it.title).put("date", it.date).put("kind", it.kind).put("time", it.time).put("icon", it.icon).put("rem", JSONArray(it.rem)) }))
+    put("meals", JSONArray(meals.map { JSONObject().put("day", it.day).put("name", it.name).put("kcal", it.kcal).put("slot", it.slot).put("id", it.id) })); put("kcal", kcal)
+    fun bits(l: List<Bit>) = JSONArray(l.map { JSONObject().put("text", it.text).put("done", it.done).put("day", it.day).put("time", it.time).put("cost", it.cost).put("id", it.id) })
+    put("trips", JSONArray(trips.map { JSONObject().put("id", it.id).put("name", it.name).put("from", it.from).put("to", it.to).put("budget", it.budget).put("plan", bits(it.plan)).put("pack", bits(it.pack)).put("book", bits(it.book)).put("spent", bits(it.spent)) }))
+    put("flows", JSONArray(flows.map { JSONObject().put("from", it.from).put("to", it.to) })); put("baby", baby); put("lines", JSONArray(lines)); put("loved", JSONArray(loved)); put("lineAt", lineAt); put("lineHome", lineHome)
     put("recs", JSONArray(recs.map { JSONObject().put("id", it.id).put("title", it.title).put("script", it.script).put("file", it.file).put("kind", it.kind).put("secs", it.secs).put("at", it.at).put("link", it.link).put("ask", it.ask) }))
     put("contact", JSONObject().put("name", contact.name).put("phone", contact.phone).put("email", contact.email).put("web", contact.web))
     put("cartAt", cartAt); put("aisles", JSONObject(aisles))
@@ -216,7 +244,13 @@ fun dbOf(o: JSONObject) = Db(
     o.optJSONObject("readDays").ints(), o.optInt("readGoal", 15), o.optInt("readSize", 18), o.optString("paper", "Paper"), o.optBoolean("serif", true),
     o.optJSONArray("recs").objects().map { Rec(it.getString("id"), it.optString("title"), it.optString("script"), it.optString("file"), it.optString("kind"), it.optInt("secs"), it.optLong("at"), it.optString("link"), it.optBoolean("ask")) },
     o.optJSONObject("contact").let { if (it == null) Contact() else Contact(it.optString("name"), it.optString("phone"), it.optString("email"), it.optString("web")) }, o.optInt("pace", 2),
+    o.optJSONArray("since").objects().map { x -> Since(x.getString("id"), x.optString("title"), x.optString("icon", "📍"), x.optString("color", "teal"), x.optJSONArray("log").let { a -> if (a == null) emptyList() else List(a.length()) { a.getLong(it) } }, x.optInt("every"), x.optBoolean("secret")) },
+    o.optJSONArray("bigs").objects().map { x -> Big(x.getString("id"), x.optString("title"), x.getString("date"), x.optString("kind", "until"), x.optString("time"), x.optString("icon", "🎂"), x.optJSONArray("rem").let { a -> if (a == null) emptyList() else List(a.length()) { a.getInt(it) } }) },
+    o.optJSONArray("meals").objects().map { Meal(it.optString("day"), it.optString("name"), it.optInt("kcal"), it.optString("slot"), it.optString("id")) }, o.optInt("kcal", 2000),
+    o.optJSONArray("trips").objects().map { Trip(it.getString("id"), it.optString("name"), it.getString("from"), it.getString("to"), it.optDouble("budget", 0.0), bits(it, "plan"), bits(it, "pack"), bits(it, "book"), bits(it, "spent")) },
+    o.optJSONArray("flows").objects().map { Flow(it.getString("from"), it.optString("to")) }, o.optString("baby"), o.optJSONArray("lines").strings(), o.optJSONArray("loved").strings(), o.optString("lineAt", "07:30"), o.optBoolean("lineHome", true),
     o.optDouble("shopMax", 0.0), o.optString("photo"), o.optBoolean("photoPale"), o.optLong("photoAc", 0x2C3E96)
 )
 
 private fun JSONObject?.ints(): Map<String, Int> = this?.let { o -> o.keys().asSequence().associateWith { o.getInt(it) } } ?: emptyMap()
+private fun bits(o: JSONObject, k: String) = o.optJSONArray(k).objects().map { Bit(it.optString("text"), it.optBoolean("done"), it.optInt("day"), it.optString("time"), it.optDouble("cost", 0.0), it.optString("id")) }

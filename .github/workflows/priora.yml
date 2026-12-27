@@ -28,6 +28,10 @@ jobs:
 
   phone:
     needs: build
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix: { part: [a, b] }
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -46,11 +50,11 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: false
-          script: bash .github/phone-test.sh
+          script: bash .github/phone-test.sh ${{ matrix.part }}
       - name: Keep the newest APK and test pictures on the priora-apk branch
         if: always()
         run: |
           mkdir out && cp Taynum.apk out/ && cp -r shots out/shots && rm -f out/shots/logcat.txt out/shots/*.xml
-          cd out && git init -q -b priora-apk && git add -A
+          cd out && git init -q -b ${{ matrix.part == 'a' && 'priora-apk' || 'priora-shots' }} && git add -A
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" priora-apk
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ matrix.part == 'a' && 'priora-apk' || 'priora-shots' }}
