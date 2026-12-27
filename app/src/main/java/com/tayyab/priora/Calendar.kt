@@ -57,8 +57,6 @@ fun dayOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDe
 /** Counts how often the app came back to the front, so the phone calendar is read again. */
 var resumes by mutableIntStateOf(0)
 
-/** Friday is green and Sunday red, as on a wall calendar. */
-@Composable fun dayInk(d: DayOfWeek, other: Color): Color = when (d) { DayOfWeek.FRIDAY -> if (pal.dark) Color(0xFF6FD79C) else Color(0xFF0F8048); DayOfWeek.SUNDAY -> if (pal.dark) Color(0xFFFF8D84) else Color(0xFFC9302A); else -> other }
 private fun monday(d: LocalDate) = d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist && d in Parse.dates(it, d, d) }.sortedWith(compareBy({ it.done }, { it.time ?: "" }, { it.p }))
 
@@ -95,7 +93,7 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
     val per = remember(db.tasks, from) { val o = HashMap<LocalDate, MutableList<Task>>(); db.todo.filter { it.due != null && !it.hist && it.parent == null }.forEach { t -> Parse.dates(t, from, from.plusDays(n - 1L)).forEach { o.getOrPut(it) { ArrayList() } += t } }; o.values.forEach { l -> l.sortWith(compareBy({ it.time ?: "" }, { it.p })) }; o }
     val ev = rememberEvents(from, from.plusDays(n - 1L)); val st = androidx.compose.foundation.lazy.rememberLazyListState(ChronoUnit.DAYS.between(from, nav.day).toInt())
     LaunchedEffect(nav.day) { st.scrollToItem(ChronoUnit.DAYS.between(from, nav.day).toInt()) }
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), st, PaddingValues(bottom = pad.calculateBottomPadding())) { items(n, { from.plusDays(it.toLong()).toEpochDay() }) { i -> val d = from.plusDays(i.toLong()); val l = per[d].orEmpty(); val e = ev.filter { it.on(d) }; val any = l.isNotEmpty() || e.isNotEmpty(); val c = if (d == now) pal.ac else dayInk(d.dayOfWeek, if (any) pal.ink else pal.mut).copy(alpha = if (any) 1f else .45f)
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), st, PaddingValues(bottom = pad.calculateBottomPadding())) { items(n, { from.plusDays(it.toLong()).toEpochDay() }) { i -> val d = from.plusDays(i.toLong()); val l = per[d].orEmpty(); val e = ev.filter { it.on(d) }; val any = l.isNotEmpty() || e.isNotEmpty(); val c = if (d == now) pal.ac else if (any) pal.ink else pal.mut.copy(alpha = .45f)
         Column(Modifier.fillMaxWidth().clickable { nav.add(due = d) }.padding(start = 24.dp, end = 24.dp, top = if (any) 22.dp else 12.dp, bottom = if (any) 14.dp else 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Digits("${d.dayOfMonth}", 46.sp, c, w = FontWeight.SemiBold); Spacer(Modifier.weight(1f)); Column(horizontalAlignment = Alignment.End) { Txt(if (d == now) "Today" else fmt(d, "EEEE"), 16.sp, FontWeight.SemiBold, if (any || d == now) pal.ink else c); Txt(fmt(d, "MMMM"), 15.sp, c = if (any || d == now) pal.mut else c) } }
             @Composable fun line(tag: String, s: String, tc: Color, done: Boolean, click: (() -> Unit)?) = Row(Modifier.fillMaxWidth().then(if (click != null) Modifier.clickable(onClick = click) else Modifier).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) { Txt(tag, 14.sp, FontWeight.SemiBold, tc, Modifier.width(88.dp), 1); Txt(s, 16.sp, c = if (done) pal.mut else pal.ink, m = Modifier.weight(1f), max = 2, strike = done) }
@@ -110,11 +108,11 @@ fun tasksOn(d: LocalDate, l: List<Task>) = l.filter { it.due != null && !it.hist
     val db = Store.db; val events = rememberEvents(first, first.plusDays(weeks * 7L - 1))
     val per = remember(db.todo, m) { val o = HashMap<LocalDate, MutableList<Task>>(); db.todo.filter { it.due != null && !it.hist }.forEach { t -> Parse.dates(t, first, first.plusDays(weeks * 7L - 1)).forEach { o.getOrPut(it) { ArrayList() } += t } }; o.values.forEach { l -> l.sortWith(compareBy({ it.done }, { it.p })) }; o }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        Row { "Mon Tue Wed Thu Fri Sat Sun".split(" ").forEachIndexed { i, n -> Box(Modifier.weight(1f).padding(vertical = 6.dp), Alignment.Center) { Txt(n, 13.sp, c = dayInk(DayOfWeek.of(i + 1), pal.mut)) } } }
+        Row { "Mon Tue Wed Thu Fri Sat Sun".split(" ").forEach { Box(Modifier.weight(1f).padding(vertical = 6.dp), Alignment.Center) { Txt(it, 13.sp, c = pal.mut) } } }
         for (w in 0 until weeks) Row { for (i in 0..6) {
             val d = first.plusDays(w * 7L + i); val sel = d == nav.day; val inM = YearMonth.from(d) == m; val l = per[d].orEmpty(); val ev = events.filter { it.on(d) }
             Column(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(12.dp)).background(if (sel) pal.soft else pal.bg).clickable { nav.day = d }.padding(horizontal = 4.dp, vertical = 4.dp).semantics(true) { contentDescription = "${fmt(d, "d MMMM")}, ${plural(l.size, "task")}" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(28.dp).background(if (d == now) pal.ac else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 15.sp, if (sel || d == now) FontWeight.SemiBold else FontWeight.Normal, if (d == now) pal.onAc else dayInk(d.dayOfWeek, if (inM) pal.ink else pal.mut).copy(alpha = if (inM) 1f else .5f)) }
+                Box(Modifier.size(28.dp).background(if (d == now) pal.ac else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 15.sp, if (sel || d == now) FontWeight.SemiBold else FontWeight.Normal, if (d == now) pal.onAc else if (inM) pal.ink else pal.mut.copy(alpha = .55f)) }
                 Column(Modifier.padding(top = 3.dp).fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
                     ev.take(1).forEach { Box(Modifier.fillMaxWidth().height(5.dp).background(Color(it.color).copy(alpha = .45f), RoundedCornerShape(3.dp))) }
                     l.take(4 - minOf(ev.size, 1)).forEach { Box(Modifier.fillMaxWidth().height(5.dp).background(taskColor(it).copy(alpha = if (it.done || !inM) .3f else 1f), RoundedCornerShape(3.dp))) } }
@@ -140,7 +138,7 @@ private class Block(val from: Int, val to: Int, val task: Task?, val event: Even
     LaunchedEffect(days) { scroll.scrollTo(with(dens) { (hour * ((minOf(firstTimed ?: 8, if (now in days) LocalTime.now().hour else 8) - 1).coerceAtLeast(0))).roundToPx() }) }
     Column(Modifier.fillMaxSize()) {
         if (!wide) Row(Modifier.padding(start = 44.dp, end = 8.dp)) { days.forEach { d -> Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { nav.day = d; nav.calMode = "Day" }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Txt(fmt(d, "EEE"), 13.sp, c = dayInk(d.dayOfWeek, pal.mut), max = 1); Box(Modifier.size(28.dp).background(if (d == now) pal.ac else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 14.sp, FontWeight.SemiBold, if (d == now) pal.onAc else dayInk(d.dayOfWeek, pal.ink)) } } } }
+            Txt(fmt(d, "EEE"), 13.sp, c = pal.mut, max = 1); Box(Modifier.size(28.dp).background(if (d == now) pal.ac else Color.Transparent, CircleShape), Alignment.Center) { Txt("${d.dayOfMonth}", 14.sp, FontWeight.SemiBold, if (d == now) pal.onAc else pal.ink) } } } }
         Row(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(start = if (wide) 0.dp else 44.dp, end = 8.dp, bottom = 6.dp)) { days.forEach { d ->
             val l = tasksOn(d, db.todo).filter { it.time == null }; val e = events.filter { it.on(d) && it.allDay }
             Column(Modifier.weight(1f).padding(horizontal = 1.dp), Arrangement.spacedBy(2.dp)) {
