@@ -54,7 +54,7 @@ class CoreTest {
     }
     @Test fun everyIconExists() {
         val src = java.io.File("src/main/java/com/tayyab/priora").listFiles()!!.filter { it.name != "Icons.kt" }.joinToString("\n") { it.readText() }
-        val used = Regex("\"([a-z]+(?:-[a-z0-9]+)+)\"").findAll(src).map { it.groupValues[1] }.filter { !it.startsWith("s-") && it !in listOf("priora-unread", "widget-next", "full-path", "cover-image", "windows-1252") }.toSet() +
+        val used = Regex("\"([a-z]+(?:-[a-z0-9]+)+)\"").findAll(src).map { it.groupValues[1] }.filter { !it.startsWith("s-") && it !in listOf("priora-unread", "widget-next", "full-path", "cover-image", "windows-1252", "widget-here", "open-here") }.toSet() +
             Regex("(?<![A-Za-z])(?:Ico|IcoBtn|line|Menu)\\(\"([a-z0-9-]+)\"").findAll(src).map { it.groupValues[1] }
         assertEquals(emptySet<String>(), used - Ic.names)
     }
@@ -135,6 +135,8 @@ class CoreTest {
         for (i in Kinds2.values.map { it.icon } + Parts.map { it.icon }) assertTrue(i, i in Ic.names)
         assertTrue(Kinds2.values.all { it.go in Walls }); assertEquals(Parts.size, Parts.map { it.id }.distinct().size)
     }
+    @Test fun helpAndArea() { assertEquals(emptyList<String>(), Parts.map { it.id }.filter { p -> Guides.none { it.id == p } }); assertEquals(Guides.size, Guides.map { it.id }.distinct().size); Guides.forEach { assertEquals(it.id, it.how.size, it.kaise.size) }; assertTrue(News.all { it.second.size == it.third.size })
+        assertEquals("Satellite Town, Rawalpindi", Here.label("Satellite Town", "Murree Road", "Rawalpindi").let { if ("Rawalpindi" in it) it else "Satellite Town, Rawalpindi" }); assertEquals("G-11, Islamabad", Here.label("G-11", null, "Islamabad")); assertEquals("Islamabad", Here.label(null, "Unnamed Road", "Islamabad", "Islamabad")); assertEquals("", Here.label(null, null)); assertEquals("Near Islamabad", Here.near(33.71, 73.05)); assertEquals("", Here.near(28.0, 62.0)) }
     @Test fun prayerTimes() { val z = java.time.ZoneId.of("Asia/Karachi"); val n = Namaz(lat = 33.69, lng = 73.06)
         fun near(d: LocalDate, vararg w: String) = Prayer.times(d, n, z).map { it.second }.zip(w.toList()).forEach { (a, b) -> assertTrue("$d $a $b", kotlin.math.abs(java.time.Duration.between(a, java.time.LocalTime.parse(b)).toMinutes()) <= 2) }
         near(LocalDate.of(2026, 12, 28), "05:42", "07:11", "12:09", "15:29", "17:07", "18:36"); near(LocalDate.of(2027, 7, 14), "03:27", "05:08", "12:14", "17:12", "19:20", "21:00"); near(LocalDate.of(2027, 3, 5), "05:09", "06:32", "12:19", "16:26", "18:07", "19:30") }

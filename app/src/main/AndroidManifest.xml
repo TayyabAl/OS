@@ -28,6 +28,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-feature android:name="android.hardware.location" android:required="false"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <queries>
         <package android:name="com.google.android.apps.docs"/>
         <package android:name="com.anthropic.claude"/>
@@ -62,6 +63,7 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files"/>
         </provider>
         <service android:name=".ScreenService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone"/>
+        <service android:name=".HereService" android:exported="false" android:foregroundServiceType="location"/>
         <receiver android:name=".AlarmReceiver" android:exported="false"/>
         <receiver android:name=".TodayWidget" android:exported="true" android:label="@string/today">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
@@ -70,6 +72,10 @@
         <receiver android:name=".NextWidget" android:exported="true" android:label="@string/next">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next"/>
+        </receiver>
+        <receiver android:name=".HereWidget" android:exported="true" android:label="@string/here">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_here"/>
         </receiver>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

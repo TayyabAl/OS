@@ -28,6 +28,7 @@ import java.time.LocalTime
         val hr = LocalTime.now().hour; val n = db.name.trim().split(" ").first()
         Hero("My Day", fmt(now, "EEEE, d MMMM"), pad.calculateTopPadding()) { IcoBtn("search", "Search everything", pal.onWall) { nav.go("find") }; IcoBtn("palette", "Themes", pal.onWall) { nav.go("themes") }; IcoBtn("user", "You and settings", pal.onWall) { nav.go("me") } }
         Txt((if (hr < 5) "Good night" else if (hr < 12) "Good morning" else if (hr < 17) "Good afternoon" else "Good evening") + (if (n.isEmpty()) "" else ", $n") + ". " + (if (today.isEmpty() && late.isEmpty()) (if (done.isEmpty()) "Nothing is planned yet." else "Everything is done.") else listOfNotNull(today.count { it.meets }.takeIf { it > 0 }?.let { plural(it, "event") }, today.count { !it.meets }.takeIf { it > 0 }?.let { plural(it, "task") }, late.size.takeIf { it > 0 }?.let { "$it overdue" }).joinToString(", ") + "."), 15.sp, c = pal.onWall.copy(alpha = .8f), m = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp))
+        HereLine(nav)
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
         item("next") { NextCard(nav) }
         item("favs") { FavRow(nav) }

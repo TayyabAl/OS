@@ -23,7 +23,7 @@ class TodayWidget : AppWidgetProvider() {
             val v = RemoteViews(c.packageName, R.layout.widget)
             v.setImageViewBitmap(R.id.scene, Painter.wall(theme(), 480, 300))
             fun open(n: Int, i: Intent) = PendingIntent.getActivity(c, 900 + n, i.setClass(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            v.setTextViewText(R.id.date, fmt(now, "EEE, d MMM")); v.setTextViewText(R.id.count, if (l.isEmpty()) "Nothing left today" else plural(l.size, "thing") + " today")
+            Here.load(c); v.setTextViewText(R.id.date, fmt(now, "EEE, d MMM") + if (Here.home && Here.name.isNotEmpty()) ", " + Here.name.substringBefore(",") else ""); v.setTextViewText(R.id.count, if (l.isEmpty()) "Nothing left today" else plural(l.size, "thing") + " today")
             rows.forEachIndexed { i, id -> val t = l.getOrNull(i); v.setViewVisibility(id, if (t == null) View.GONE else View.VISIBLE)
                 if (t != null) { v.setTextViewText(id, (if (t.late(now)) "Late: " else t.clock?.let { clockText(it) + "  " } ?: "") + t.t); v.setOnClickPendingIntent(id, open(i, Intent("widget-$i").putExtra("task", t.id))) } }
             v.setOnClickPendingIntent(R.id.add, open(8, Intent("com.tayyab.priora.NEW"))); v.setOnClickPendingIntent(R.id.box, open(9, Intent(Intent.ACTION_MAIN)))
