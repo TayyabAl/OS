@@ -77,7 +77,7 @@ object Buses { private const val PINK = "For women and girls, free, on school da
             by[s.lowercase()]?.forEach { (nb, np) -> if (nb != x.b && (nb to np) !in done) q += At(nb, np, x.cost + wait(l[nb]) + 4 + more, x, true) } }
         return null }
     /** Kept as one of the user's own ways. */
-    fun way(t: Trip2, name: String) = Way(Store.id(), name, t.rides.map { Leg(if (it.bus.kind == "Metro") "Metro" else "Bus", it.from, it.to, it.min + it.wait, 0.0, it.bus.fare.toDouble(), it.bus.code) })
+    fun way(t: Trip2, name: String, id: String = Store.id()) = Way(id, name, t.rides.map { Leg(if (it.bus.kind == "Metro") "Metro" else "Bus", it.from, it.to, it.min + it.wait, 0.0, it.bus.fare.toDouble(), it.bus.code) })
     /** All stops of a part of a way, when a line is known for it. */
     fun between(all: List<Bus>, l: Leg): List<String> { val b = all.firstOrNull { it.code == l.line } ?: all.firstOrNull { b -> l.line.isEmpty() && l.mode == "Metro" && b.kind == "Metro" && l.from in b.stops && l.to in b.stops } ?: return emptyList(); val i = b.stops.indexOf(l.from); val j = b.stops.indexOf(l.to); return if (i < 0 || j < 0 || i == j) emptyList() else if (i < j) b.stops.subList(i, j + 1) else b.stops.subList(j, i + 1).reversed() }
 }
