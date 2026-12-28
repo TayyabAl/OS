@@ -55,7 +55,7 @@ class CoreTest {
     @Test fun everyIconExists() {
         val src = java.io.File("src/main/java/com/tayyab/priora").listFiles()!!.filter { it.name != "Icons.kt" }.joinToString("\n") { it.readText() }
         val used = Regex("\"([a-z]+(?:-[a-z0-9]+)+)\"").findAll(src).map { it.groupValues[1] }.filter { !it.startsWith("s-") && it !in listOf("priora-unread", "widget-next", "full-path", "cover-image", "windows-1252") }.toSet() +
-            Regex("(?:Ico|IcoBtn|line|Menu)\\(\"([a-z0-9-]+)\"").findAll(src).map { it.groupValues[1] }
+            Regex("(?<![A-Za-z])(?:Ico|IcoBtn|line|Menu)\\(\"([a-z0-9-]+)\"").findAll(src).map { it.groupValues[1] }
         assertEquals(emptySet<String>(), used - Ic.names)
     }
     @Test fun groceries() {
