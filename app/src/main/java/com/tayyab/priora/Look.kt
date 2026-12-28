@@ -130,6 +130,8 @@ fun plural(n: Int, w: String) = "$n $w${if (n == 1) "" else "s"}"
 private val fTime = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 fun clockText(t: LocalTime): String = t.format(fTime)
 fun fmt(d: LocalDate, p: String): String = d.format(DateTimeFormatter.ofPattern(p, Locale.ENGLISH))
+/** The day inside a sentence: "today", but "Monday" and "4 Jan". */
+fun dayIn(d: LocalDate) = dayName(d).let { if (it.startsWith("To") || it.startsWith("Yes")) it.lowercase() else it }
 fun dayName(d: LocalDate, now: LocalDate = LocalDate.now()): String = when (ChronoUnit.DAYS.between(now, d)) {
     0L -> "Today"; 1L -> "Tomorrow"; -1L -> "Yesterday"; in 2L..6L -> fmt(d, "EEEE")
     else -> fmt(d, if (d.year == now.year) "d MMM" else "d MMM yyyy")
@@ -183,6 +185,6 @@ fun sorter(s: String): Comparator<Task> = when (s) {
 }
 
 @Composable fun Field(value: String, set: (String) -> Unit, hint: String, m: Modifier = Modifier, size: TextUnit = 16.sp, w: FontWeight = FontWeight.Normal, box: Boolean = true, one: Boolean = true,
-                      opt: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), act: KeyboardActions = KeyboardActions.Default, look: VisualTransformation = VisualTransformation.None) =
-    BasicTextField(value, set, m.fillMaxWidth().semantics { contentDescription = hint }, textStyle = TextStyle(pal.ink, size, w, fontFamily = Geist, lineHeight = size * 1.35f), singleLine = one, keyboardOptions = opt, keyboardActions = act, cursorBrush = SolidColor(pal.ink), visualTransformation = look,
+                      opt: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), act: KeyboardActions = KeyboardActions.Default, look: VisualTransformation = VisualTransformation.None, say: String = hint) =
+    BasicTextField(value, set, m.fillMaxWidth().semantics { contentDescription = say }, textStyle = TextStyle(pal.ink, size, w, fontFamily = Geist, lineHeight = size * 1.35f), singleLine = one, keyboardOptions = opt, keyboardActions = act, cursorBrush = SolidColor(pal.ink), visualTransformation = look,
         decorationBox = { inner -> Box(if (box) Modifier.background(pal.soft, RoundedCornerShape(14.dp)).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 14.dp) else Modifier.padding(vertical = 6.dp), Alignment.CenterStart) { if (value.isEmpty()) Txt(hint, size, w, pal.mut.copy(alpha = .8f)); inner() } })

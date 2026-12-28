@@ -36,7 +36,7 @@ object Claude {
     /** Without Todoist Claude can't see the tasks, so the open ones go along as text. */
     fun list(): String { val now = LocalDate.now(); return "\n\nToday is ${fmt(now, "EEEE d MMMM yyyy")}. My open tasks:\n" + Store.db.todo.filter { !it.done && it.parent == null }.sortedWith(smart).take(80).joinToString("\n") { t ->
         "- ${if (t.meets) "${t.kind}: " else ""}${t.t}" + (t.on()?.let { ", ${fmt(it, "EEE d MMM")}" } ?: "") + (t.clock?.let { " ${clockText(it)}" } ?: "") + (if (t.p < 4) ", priority ${t.p}" else "") + (Store.project(t.proj)?.let { ", ${it.name}" } ?: "") } }
-    fun ago(ms: Long): String { val m = (System.currentTimeMillis() - ms) / 60000; return if (ms == 0L) "not yet" else if (m < 1) "just now" else if (m < 60) "${plural(m.toInt(), "minute")} ago" else if (m < 1440) "${plural((m / 60).toInt(), "hour")} ago" else dayName(dayOf(ms)).lowercase() }
+    fun ago(ms: Long): String { val m = (System.currentTimeMillis() - ms) / 60000; return if (ms == 0L) "not yet" else if (m < 1) "just now" else if (m < 60) "${plural(m.toInt(), "minute")} ago" else if (m < 1440) "${plural((m / 60).toInt(), "hour")} ago" else dayIn(dayOf(ms)) }
 }
 
 @Composable fun ClaudeView(nav: Nav, pad: PaddingValues) {

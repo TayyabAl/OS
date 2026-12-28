@@ -39,7 +39,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** Pages that lie on the wallpaper. */
-val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk", "habits", "notes", "review", "books", "studio", "interview", "life", "lines", "since", "dates", "memories", "food", "trips", "ways", "pair", "stops", "markaz", "area", "wardrobe", "medical", "family", "member", "docs", "loans", "house", "lease", "society", "market", "laundry", "garage", "vehicle", "things", "cleaning", "bills", "helpers", "namaz", "here")
+val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk", "habits", "notes", "review", "books", "studio", "interview", "life", "lines", "since", "dates", "memories", "food", "trips", "ways", "pair", "stops", "markaz", "area", "wardrobe", "medical", "family", "member", "docs", "loans", "house", "lease", "society", "market", "laundry", "garage", "vehicle", "things", "cleaning", "bills", "helpers", "namaz", "here", "help")
 val Tabs = listOf(Triple("home", "Home", "house"), Triple("calendar", "Calendar", "calendar-days"), Triple("projects", "Lists", "list-checks"), Triple("focus", "Focus", "timer"), Triple("more", "More", "ellipsis"))
 
 data class Place(val name: String, val id: String = "")
