@@ -111,7 +111,7 @@ class CoreTest {
         val m = Metro.leg("rehmanabad", "Faiz Ahmed Faiz")!!; assertEquals(21, m.min); assertEquals(30.0, m.fare, .01); assertEquals(24, Metro.red.size); assertNull(Metro.leg("Rehmanabad", "26 Number")); assertEquals(50.0, Metro.leg("26 Number", "Faiz Ahmed Faiz")!!.fare, .01)
         val a = Way("a", "Metro", listOf(m, Metro.leg("Faiz Ahmed Faiz", "26 Number")!!)); val b = Way("b", "Walk", listOf(Leg("Walk", "x", "y", 15), Leg("Wagon", "y", "z", 20, 0.0, 60.0))); val c = Way("c", "Open", listOf(Leg("", "x", "z")))
         assertEquals(42, Ways.min(a)); assertNull(Ways.min(c)); assertNull(Ways.fare(c)); assertEquals(60.0, Ways.fare(b)!!, .01); assertEquals(1, Ways.changes(a)); assertEquals(0, Ways.changes(b)); assertEquals(mapOf("a" to listOf("Least walking"), "b" to listOf("Fastest", "Cheapest"), "c" to listOf("Least walking")), Ways.best(listOf(a, b, c)).mapValues { it.value.toList() })
-        assertEquals(50, Ways.min(b.copy(runs = listOf(Run(1, 90), Run(2, 50), Run(3, 40))))); assertEquals("26 Number", Ways.back(a).from); assertNull(Metro.warn(java.time.LocalTime.NOON)); assertTrue("closed" in Metro.warn(java.time.LocalTime.of(23, 0))!!); assertTrue("last" in Metro.warn(java.time.LocalTime.of(21, 30))!!)
+        assertEquals(50, Ways.min(b.copy(runs = listOf(Run(1, 90), Run(2, 50), Run(3, 40))))); assertEquals("26 Number", Ways.back(a, "r").from); assertNull(Metro.warn(java.time.LocalTime.NOON)); assertTrue("closed" in Metro.warn(java.time.LocalTime.of(23, 0))!!); assertTrue("last" in Metro.warn(java.time.LocalTime.of(21, 30))!!)
         assertEquals(listOf(1, 2, 0), Ways.order(33.60 to 73.0, listOf(33.70 to 73.0, 33.61 to 73.0, 33.65 to 73.0)))
     }
     @Test fun shopsClothesMedicines() {
