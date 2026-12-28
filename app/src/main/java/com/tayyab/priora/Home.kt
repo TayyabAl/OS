@@ -31,6 +31,7 @@ import java.time.LocalTime
         HereLine(nav)
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
         item("next") { NextCard(nav) }
+        item("morning") { Morning(nav) }
         item("favs") { FavRow(nav) }
         item("save") { SaveCard(nav) }
         item("habits") { HabitRow(nav) }

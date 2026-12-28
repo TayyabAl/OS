@@ -6,7 +6,7 @@ import org.json.JSONObject
 /** A point routes start from or change at. [kind] is home, change or centre. */
 data class Hub(val id: String, val name: String, val kind: String = "change", val city: String = "Rawalpindi")
 /** One ride or walk. An empty [mode] has not been chosen yet, 0 stands for not known. */
-data class Leg(val mode: String, val from: String, val to: String, val min: Int = 0, val km: Double = 0.0, val fare: Double = 0.0)
+data class Leg(val mode: String, val from: String, val to: String, val min: Int = 0, val km: Double = 0.0, val fare: Double = 0.0, val line: String = "")
 /** Something along the way: an underpass, a tea place, a petrol pump. */
 data class Pin(val id: String, val kind: String, val text: String, val stars: Int = 0)
 /** A journey that was timed. */
@@ -36,7 +36,7 @@ data class Extra(val hubs: List<Hub> = emptyList(), val ways: List<Way> = emptyL
 private fun obj(vararg p: Pair<String, Any?>) = JSONObject().apply { p.forEach { put(it.first, it.second) } }
 private fun <T> arr(l: List<T>, f: (T) -> Any) = JSONArray(l.map(f))
 fun Extra.json() = obj("hubs" to arr(hubs) { obj("id" to it.id, "name" to it.name, "kind" to it.kind, "city" to it.city) },
-    "ways" to arr(ways) { w -> obj("id" to w.id, "name" to w.name, "note" to w.note, "legs" to arr(w.legs) { obj("mode" to it.mode, "from" to it.from, "to" to it.to, "min" to it.min, "km" to it.km, "fare" to it.fare) }, "pins" to arr(w.pins) { obj("id" to it.id, "kind" to it.kind, "text" to it.text, "stars" to it.stars) }, "runs" to arr(w.runs) { obj("at" to it.at, "min" to it.min) }) },
+    "ways" to arr(ways) { w -> obj("id" to w.id, "name" to w.name, "note" to w.note, "legs" to arr(w.legs) { obj("mode" to it.mode, "from" to it.from, "to" to it.to, "min" to it.min, "km" to it.km, "fare" to it.fare, "line" to it.line) }, "pins" to arr(w.pins) { obj("id" to it.id, "kind" to it.kind, "text" to it.text, "stars" to it.stars) }, "runs" to arr(w.runs) { obj("at" to it.at, "min" to it.min) }) },
     "going" to going?.let { obj("way" to it.way, "at" to it.at) }, "stops" to arr(stops) { obj("id" to it.id, "place" to it.place, "what" to it.what, "done" to it.done) },
     "venues" to arr(venues) { obj("id" to it.id, "name" to it.name, "kind" to it.kind, "area" to it.area, "stars" to it.stars, "note" to it.note, "fav" to it.fav, "gone" to it.gone) }, "areas" to arr(areas) { obj("id" to it.id, "name" to it.name, "sub" to it.sub, "kind" to it.kind, "city" to it.city) },
     "clothes" to arr(clothes) { obj("id" to it.id, "name" to it.name, "kind" to it.kind, "color" to it.color, "use" to JSONArray(it.use), "photo" to it.photo, "price" to it.price, "worn" to JSONArray(it.worn), "wash" to it.wash, "warm" to it.warm) }, "outfits" to arr(outfits) { obj("id" to it.id, "name" to it.name, "items" to JSONArray(it.items), "use" to it.use) }, "wear" to JSONObject().apply { wear.forEach { (k, v) -> put(k, JSONArray(v)) } },
@@ -47,7 +47,7 @@ fun Extra.json() = obj("hubs" to arr(hubs) { obj("id" to it.id, "name" to it.nam
 private fun <T> JSONObject.all(k: String, f: (JSONObject) -> T): List<T> = optJSONArray(k).objects().map(f)
 private fun JSONObject.l(k: String) = optJSONArray(k).strings()
 fun extraOf(o: JSONObject?): Extra = if (o == null) Extra() else Extra(o.all("hubs") { Hub(it.getString("id"), it.optString("name"), it.optString("kind", "change"), it.optString("city")) },
-    o.all("ways") { w -> Way(w.getString("id"), w.optString("name"), w.all("legs") { Leg(it.optString("mode"), it.optString("from"), it.optString("to"), it.optInt("min"), it.optDouble("km", 0.0), it.optDouble("fare", 0.0)) }, w.all("pins") { Pin(it.optString("id"), it.optString("kind"), it.optString("text"), it.optInt("stars")) }, w.all("runs") { Run(it.optLong("at"), it.optInt("min")) }, w.optString("note")) }.filter { it.legs.isNotEmpty() },
+    o.all("ways") { w -> Way(w.getString("id"), w.optString("name"), w.all("legs") { Leg(it.optString("mode"), it.optString("from"), it.optString("to"), it.optInt("min"), it.optDouble("km", 0.0), it.optDouble("fare", 0.0), it.optString("line")) }, w.all("pins") { Pin(it.optString("id"), it.optString("kind"), it.optString("text"), it.optInt("stars")) }, w.all("runs") { Run(it.optLong("at"), it.optInt("min")) }, w.optString("note")) }.filter { it.legs.isNotEmpty() },
     o.optJSONObject("going")?.let { Going(it.optString("way"), it.optLong("at")) }, o.all("stops") { Stop(it.getString("id"), it.optString("place"), it.optString("what"), it.optBoolean("done")) },
     o.all("venues") { Venue(it.getString("id"), it.optString("name"), it.optString("kind"), it.optString("area"), it.optInt("stars"), it.optString("note"), it.optBoolean("fav"), it.optBoolean("gone")) }, o.all("areas") { Area(it.getString("id"), it.optString("name"), it.optString("sub"), it.optString("kind"), it.optString("city")) },
     o.all("clothes") { Cloth(it.getString("id"), it.optString("name"), it.optString("kind"), it.optString("color"), it.l("use"), it.optString("photo"), it.optDouble("price", 0.0), it.l("worn"), it.optBoolean("wash"), it.optBoolean("warm")) }, o.all("outfits") { Outfit(it.getString("id"), it.optString("name"), it.l("items"), it.optString("use")) },

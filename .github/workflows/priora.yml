@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 70
     strategy:
       fail-fast: false
-      matrix: { part: [a, b, c, d, e] }
+      matrix: { part: [a, b, c, d, e, f] }
     runs-on: ubuntu-latest
     permissions:
       contents: write

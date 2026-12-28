@@ -63,6 +63,7 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files"/>
         </provider>
         <service android:name=".ScreenService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone"/>
+        <service android:name=".RideService" android:exported="false" android:foregroundServiceType="location"/>
         <service android:name=".HereService" android:exported="false" android:foregroundServiceType="location"/>
         <receiver android:name=".AlarmReceiver" android:exported="false"/>
         <receiver android:name=".TodayWidget" android:exported="true" android:label="@string/today">
