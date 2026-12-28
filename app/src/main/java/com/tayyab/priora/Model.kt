@@ -254,7 +254,7 @@ fun dbOf(o: JSONObject) = Db(
     o.optDouble("shopMax", 0.0), o.optString("photo"), o.optBoolean("photoPale"), o.optLong("photoAc", 0x2C3E96)
 )
 
-private fun JSONObject?.ints(): Map<String, Int> = this?.let { o -> o.keys().asSequence().associateWith { o.getInt(it) } } ?: emptyMap()
+internal fun JSONObject?.ints(): Map<String, Int> = this?.let { o -> o.keys().asSequence().associateWith { o.getInt(it) } } ?: emptyMap()
 private fun bits(o: JSONObject, k: String) = o.optJSONArray(k).objects().map { Bit(it.optString("text"), it.optBoolean("done"), it.optInt("day"), it.optString("time"), it.optDouble("cost", 0.0), it.optString("id")) }
 
 /** These data with everything from [b] that is missing here. What is here is never changed or removed. */
