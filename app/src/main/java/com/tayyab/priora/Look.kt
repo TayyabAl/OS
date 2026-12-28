@@ -150,8 +150,8 @@ fun sorter(s: String): Comparator<Task> = when (s) {
 }
 
 // ---- pieces ----
-@Composable fun Txt(s: String, size: TextUnit = 16.sp, w: FontWeight = FontWeight.Normal, c: Color = pal.ink, m: Modifier = Modifier, max: Int = Int.MAX_VALUE, strike: Boolean = false, lh: TextUnit = size * 1.35f) =
-    Text(s, m, c, size, fontWeight = w, fontFamily = Geist, maxLines = max, overflow = TextOverflow.Ellipsis, lineHeight = lh, letterSpacing = 0.sp, textDecoration = if (strike) TextDecoration.LineThrough else null)
+@Composable fun Txt(s: String, size: TextUnit = 16.sp, w: FontWeight = FontWeight.Normal, c: Color = pal.ink, m: Modifier = Modifier, max: Int = Int.MAX_VALUE, strike: Boolean = false, lh: TextUnit = size * 1.35f, center: Boolean = false) =
+    Text(s, m, c, size, fontWeight = w, fontFamily = Geist, maxLines = max, overflow = TextOverflow.Ellipsis, lineHeight = lh, letterSpacing = 0.sp, textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else null, textDecoration = if (strike) TextDecoration.LineThrough else null)
 @Composable fun Ico(n: String, size: Dp = 22.dp, c: Color = pal.ink, m: Modifier = Modifier, label: String? = null) = Icon(Ic[n], label, m.size(size), c)
 @Composable fun IcoBtn(n: String, label: String, c: Color = pal.ink, m: Modifier = Modifier, on: () -> Unit) = Box(m.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = on), Alignment.Center) { Ico(n, 22.dp, c, label = label) }
 @Composable fun Btn(s: String, m: Modifier = Modifier, enabled: Boolean = true, bg: Color = pal.ac, fg: Color = pal.onAc, on: () -> Unit) =
