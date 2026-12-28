@@ -48,10 +48,10 @@ data class Place(val name: String, val id: String = "")
 class Nav {
     val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("List"); var focusTab by mutableStateOf("Focus"); var notesTab by mutableStateOf("Notes"); var book by mutableStateOf(""); var draft by mutableStateOf<Draft?>(null)
     /** The long page behind More stays where it was until its tab is pressed again. */
-    var moreAt by mutableStateOf(androidx.compose.foundation.ScrollState(0))
+    var moreAt = 0
     val here get() = stack.last(); val root get() = stack.first().name
     fun go(n: String, id: String = "") { if (here != Place(n, id)) stack += Place(n, id) }
-    fun tab(n: String) { if (n == "more") moreAt = androidx.compose.foundation.ScrollState(0); stack.clear(); stack += Place(n) }
+    fun tab(n: String) { if (n == "more") moreAt = 0; stack.clear(); stack += Place(n) }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) else if (root != "home") tab("home") }
     /** Adding from a day, or inside a project, starts there. */
     fun add(due: LocalDate? = null, time: LocalTime? = null, proj: String? = null, sec: String? = null, text: String = "") { draft = Draft(text, due, time, proj, sec) }

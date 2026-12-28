@@ -7,6 +7,7 @@ dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb 
 shot() { sleep 1; adb exec-out screencap -p > "shots/$1.png"; }
 see() { for _ in $(seq 1 10); do dump; if grep -qi -- "$1" shots/ui.xml; then echo "Seen: $1"; return 0; fi; sleep 1; done; echo "Not on screen: $1"; BAD=$((BAD+1)); shot "z-missing-$BAD"; if [ $BAD -ge 14 ]; then echo "Errors found: too many, stopping"; exit 1; fi; return 1; }
 tap() { # tap the first thing whose text or label starts with $1
+  local q; for q in 0 1 2 3 4 5 6 7; do dump; grep -qiE "(text|content-desc)=\"$1" shots/ui.xml && break; case $q in 2|3) up;; 4|5|6) dn;; *) sleep 1;; esac; done
   see "$1" || return 0; read -r x y < <(python3 - "$1" <<'PY'
 import re,sys
 import xml.etree.ElementTree as E
