@@ -144,6 +144,8 @@ data class Db(
     val loved: List<String> = emptyList(),
     val lineAt: String = "07:30",
     val lineHome: Boolean = true,
+    /** Routes, markets, clothes and health. */
+    val more: Extra = Extra(),
     /** What the groceries may cost. */
     val shopMax: Double = 0.0,
     val photo: String = "", val photoPale: Boolean = false, val photoAc: Long = 0x2C3E96,
@@ -212,7 +214,7 @@ fun Db.json(forBackup: Boolean = false) = JSONObject().apply {
     put("meals", JSONArray(meals.map { JSONObject().put("day", it.day).put("name", it.name).put("kcal", it.kcal).put("slot", it.slot).put("id", it.id) })); put("kcal", kcal)
     fun bits(l: List<Bit>) = JSONArray(l.map { JSONObject().put("text", it.text).put("done", it.done).put("day", it.day).put("time", it.time).put("cost", it.cost).put("id", it.id) })
     put("trips", JSONArray(trips.map { JSONObject().put("id", it.id).put("name", it.name).put("from", it.from).put("to", it.to).put("budget", it.budget).put("plan", bits(it.plan)).put("pack", bits(it.pack)).put("book", bits(it.book)).put("spent", bits(it.spent)) }))
-    put("flows", JSONArray(flows.map { JSONObject().put("from", it.from).put("to", it.to) })); put("baby", baby); put("lines", JSONArray(lines)); put("loved", JSONArray(loved)); put("lineAt", lineAt); put("lineHome", lineHome)
+    put("flows", JSONArray(flows.map { JSONObject().put("from", it.from).put("to", it.to) })); put("baby", baby); put("lines", JSONArray(lines)); put("loved", JSONArray(loved)); put("lineAt", lineAt); put("lineHome", lineHome); put("more", more.json())
     put("recs", JSONArray(recs.map { JSONObject().put("id", it.id).put("title", it.title).put("script", it.script).put("file", it.file).put("kind", it.kind).put("secs", it.secs).put("at", it.at).put("link", it.link).put("ask", it.ask) }))
     put("contact", JSONObject().put("name", contact.name).put("phone", contact.phone).put("email", contact.email).put("web", contact.web))
     put("cartAt", cartAt); put("aisles", JSONObject(aisles))
@@ -248,7 +250,7 @@ fun dbOf(o: JSONObject) = Db(
     o.optJSONArray("bigs").objects().map { x -> Big(x.getString("id"), x.optString("title"), x.getString("date"), x.optString("kind", "until"), x.optString("time"), x.optString("icon", "🎂"), x.optJSONArray("rem").let { a -> if (a == null) emptyList() else List(a.length()) { a.getInt(it) } }) },
     o.optJSONArray("meals").objects().map { Meal(it.optString("day"), it.optString("name"), it.optInt("kcal"), it.optString("slot"), it.optString("id")) }, o.optInt("kcal", 2000),
     o.optJSONArray("trips").objects().map { Trip(it.getString("id"), it.optString("name"), it.getString("from"), it.getString("to"), it.optDouble("budget", 0.0), bits(it, "plan"), bits(it, "pack"), bits(it, "book"), bits(it, "spent")) },
-    o.optJSONArray("flows").objects().map { Flow(it.getString("from"), it.optString("to")) }, o.optString("baby"), o.optJSONArray("lines").strings(), o.optJSONArray("loved").strings(), o.optString("lineAt", "07:30"), o.optBoolean("lineHome", true),
+    o.optJSONArray("flows").objects().map { Flow(it.getString("from"), it.optString("to")) }, o.optString("baby"), o.optJSONArray("lines").strings(), o.optJSONArray("loved").strings(), o.optString("lineAt", "07:30"), o.optBoolean("lineHome", true), extraOf(o.optJSONObject("more")),
     o.optDouble("shopMax", 0.0), o.optString("photo"), o.optBoolean("photoPale"), o.optLong("photoAc", 0x2C3E96)
 )
 

@@ -50,7 +50,7 @@ object Att {
         try { c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri(c, f), t).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (e: ActivityNotFoundException) { Store.toast = Store.Toast("No app on this phone opens this file") } }
     fun isPicture(s: String) = file(s).extension in listOf("jpg", "jpeg", "png", "webp", "gif", "heic")
     /** Remove files no task has any more. A day of grace keeps Undo working. */
-    fun tidy() { val used = (Store.db.tasks.flatMap { it.files } + Store.db.memos.flatMap { it.files } + Store.db.reads.flatMap { listOf(it.file, it.cover) } + Store.db.recs.map { it.file }).map { it.substringBefore('|') }.toSet(); val old = System.currentTimeMillis() - 86_400_000L; dir.listFiles()?.forEach { if (it.name !in used && it.lastModified() < old) it.delete() } }
+    fun tidy() { val used = (Store.db.tasks.flatMap { it.files } + Store.db.memos.flatMap { it.files } + Store.db.reads.flatMap { listOf(it.file, it.cover) } + Store.db.recs.map { it.file } + Store.db.more.files).map { it.substringBefore('|') }.toSet(); val old = System.currentTimeMillis() - 86_400_000L; dir.listFiles()?.forEach { if (it.name !in used && it.lastModified() < old) it.delete() } }
 }
 
 @Composable fun Files(l: List<String>, set: (List<String>) -> Unit, m: Modifier = Modifier) { val c = LocalContext.current; val sc = rememberCoroutineScope(); val now by rememberUpdatedState(l); val put by rememberUpdatedState(set); var shot by rememberSaveable { mutableStateOf("") }
