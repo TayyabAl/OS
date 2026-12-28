@@ -44,6 +44,8 @@ object Alarms {
         if (db.reminders) db.habits.filter { it.time.isNotEmpty() }.forEach { h -> val t = LocalTime.parse(h.time); (0L..7L).map { LocalDate.now().plusDays(it) }.firstOrNull { Habits.due(h, it) && it.atTime(t) > now }?.let { list += it.atTime(t) to Intent(c, AlarmReceiver::class.java).putExtra("habit", h.id) } }
         if (db.reminders && db.welcomed) { Life.calls(db, LocalDate.now()).forEach { (d, t) -> d.atTime(9, 0).let { if (it > now) list += it to Intent(c, AlarmReceiver::class.java).putExtra("life", t.first).putExtra("text", t.second) } }
             if (db.lineAt.isNotEmpty()) LocalTime.parse(db.lineAt).let { t -> (0L..5L).map { LocalDate.now().plusDays(it) }.filter { it.atTime(t) > now }.forEach { list += it.atTime(t) to Intent(c, AlarmReceiver::class.java).putExtra("line", it.toString()) } } }
+        if (db.reminders && db.welcomed) { Items.calls(db.more, now).forEach { x -> list += x.at to Intent(c, AlarmReceiver::class.java).putExtra("life", x.title).putExtra("text", x.text).putExtra("go", x.go) }
+            Prayer.calls(db.more.namaz, now).forEach { (at, k) -> list += at to Intent(c, AlarmReceiver::class.java).putExtra("namaz", k) } }
         if (db.reminders) { Health.calls(db.more.meds, now).forEach { (at, m, k) -> list += at to Intent(c, AlarmReceiver::class.java).putExtra("med", m.id).putExtra("dose", k) }
             db.more.visits.filter { it.next.isNotEmpty() }.forEach { v -> val d = LocalDate.parse(v.next); listOf(d.minusDays(1) to "Tomorrow", d to "Today").forEach { (x, s) -> x.atTime(9, 0).let { if (it > now && it < now.plusDays(31)) list += it to Intent(c, AlarmReceiver::class.java).putExtra("life", "Doctor's visit").putExtra("text", s + if (db.more.medHide || v.doctor.isEmpty()) "" else ", ${v.doctor}") } } } }
         db.focus.takeIf { it.phase.isNotEmpty() && it.end > 0 }?.let { list += LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.end), ZoneId.systemDefault()) to Intent(c, AlarmReceiver::class.java).putExtra("focus", true) }
@@ -99,7 +101,8 @@ class AlarmReceiver : BroadcastReceiver() {
             if (m != null && i.action == "taken") { if (k !in m.took) Health.take(id, k); c.getSystemService(NotificationManager::class.java).cancel(i.getIntExtra("n", 0)) }
             else if (m != null && k !in m.took) { val who = db.more.people.firstOrNull { it.id == m.who }?.name.orEmpty(); val hide = db.more.medHide || db.more.medLock; Alarms.show(c, (id + k).hashCode(), if (hide) "Time for a medicine" else m.name, if (hide) "" else listOf(m.dose, if (db.more.people.size > 1) who else "").filter { it.isNotBlank() }.joinToString(", "), null, "medical", id to k) }
             Alarms.plan(); return }
-        i.getStringExtra("life")?.let { Alarms.show(c, it.hashCode(), it, i.getStringExtra("text") ?: "", null, "life"); Alarms.plan(); return }
+        i.getStringExtra("life")?.let { Alarms.show(c, it.hashCode(), it, i.getStringExtra("text") ?: "", null, i.getStringExtra("go") ?: "life"); Alarms.plan(); return }
+        i.getStringExtra("namaz")?.let { Alarms.show(c, 6, it, "It is time for $it", null, "namaz"); Alarms.plan(); return }
         i.getStringExtra("line")?.let { Alarms.show(c, 5, "For today", Life.line(db, LocalDate.parse(it)), null, "lines"); Alarms.plan(); return }
         if (i.getBooleanExtra("focus", false)) { if (!Focus.check()) Alarms.plan(); return }
         if (i.getBooleanExtra("next", false)) { Alarms.plan(); return }

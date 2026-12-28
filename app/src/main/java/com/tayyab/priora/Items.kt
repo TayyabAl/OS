@@ -1,0 +1,195 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+package com.tayyab.priora
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import java.time.YearMonth
+
+/** Something that happened to an item: a rent paid, a loan paid back, a chore done. */
+data class Entry(val day: String, val n: Double = 0.0, val t: String = "")
+/** A record of any kind. What it holds is written in [Kinds2]. */
+data class Item(val id: String, val kind: String, val v: Map<String, String> = emptyMap(), val files: List<String> = emptyList(), val log: List<Entry> = emptyList(), val at: Long = 0) {
+    fun s(k: String) = v[k].orEmpty(); fun n(k: String) = v[k]?.toDoubleOrNull() ?: 0.0; fun d(k: String): LocalDate? = v[k]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }; fun l(k: String) = v[k].orEmpty().split("|").filter { it.isNotEmpty() }; fun on(k: String) = v[k] == "1"
+    fun put(k: String, x: String) = copy(v = if (x.isEmpty()) v - k else v + (k to x)) }
+enum class Is { TEXT, LONG, NUM, MONEY, DATE, PICK, MANY, STARS, WHO, YES, PHONE, TIME }
+class F(val k: String, val label: String, val type: Is = Is.TEXT, val of: List<String> = emptyList())
+/** What a kind of record is called, where it lives, and what is asked. The first field is its title. */
+class Kind2(val name: String, val icon: String, val go: String, val f: List<F>, val files: Boolean = false, val secret: Boolean = false)
+
+private val Cities = listOf("Islamabad", "Rawalpindi"); val Marlas = listOf("5 marla", "7 marla", "8 marla", "10 marla", "14 marla", "1 kanal"); val Places = listOf("Facebook", "Instagram", "WhatsApp", "TikTok"); val EventNames = listOf("11.11", "Black Friday", "Ramzan", "Eid ul Fitr", "Eid ul Adha", "14 August", "New Year", "Winter sale", "Summer sale")
+val Kinds2: Map<String, Kind2> = mapOf(
+    "size" to Kind2("Measurements", "ruler", "member", listOf(F("date", "Measured on", Is.DATE), F("who", "Whose", Is.WHO), F("length", "Kameez length", Is.NUM), F("chest", "Chest", Is.NUM), F("waist", "Waist", Is.NUM), F("hip", "Hip", Is.NUM), F("shoulder", "Shoulder", Is.NUM), F("sleeve", "Sleeve", Is.NUM), F("neck", "Neck", Is.NUM), F("daman", "Daman", Is.NUM), F("sh", "Shalwar or pant length", Is.NUM), F("paincha", "Paincha", Is.NUM), F("thigh", "Thigh", Is.NUM), F("collar", "Collar", Is.PICK, listOf("Collar", "Ban", "Round")), F("cuff", "Sleeve end", Is.PICK, listOf("Cuff", "Open")), F("daman2", "Daman shape", Is.PICK, listOf("Straight", "Round")), F("pocket", "Pockets", Is.MANY, listOf("Front", "Side", "Shalwar")), F("fit", "Fitting", Is.PICK, listOf("Slim", "Normal", "Loose")), F("note", "Note for the tailor", Is.LONG)), true),
+    "brand" to Kind2("Ready-made size", "shirt", "member", listOf(F("brand", "Brand"), F("who", "Whose", Is.WHO), F("what", "What", Is.PICK, listOf("Shirt", "T-shirt", "Pant", "Shoes", "Kurta", "Suit")), F("size", "Size that fits"), F("note", "Note", Is.LONG))),
+    "order" to Kind2("Tailor's order", "scissors", "member", listOf(F("what", "What is he making?"), F("who", "For", Is.WHO), F("tailor", "Tailor"), F("phone", "Phone", Is.PHONE), F("n", "How many suits", Is.NUM), F("cost", "Stitching", Is.MONEY), F("paid", "Advance", Is.MONEY), F("given", "Given on", Is.DATE), F("ready", "Ready on", Is.DATE), F("done", "Collected", Is.YES), F("note", "Design", Is.LONG)), true),
+    "school" to Kind2("School", "graduation-cap", "member", listOf(F("name", "School"), F("who", "Whose", Is.WHO), F("cls", "Class"), F("teacher", "Teacher"), F("phone", "Phone", Is.PHONE), F("fee", "Fee a month", Is.MONEY), F("day", "Fee due on day of the month", Is.NUM), F("exam", "Next exam", Is.DATE), F("note", "Timetable and notes", Is.LONG)), true),
+    "vaccine" to Kind2("Vaccine", "syringe", "member", listOf(F("name", "Vaccine, as on the card"), F("who", "Whose", Is.WHO), F("date", "Given on", Is.DATE), F("next", "Next on", Is.DATE), F("note", "Note", Is.LONG)), true),
+    "moment" to Kind2("Moment", "sparkles", "member", listOf(F("text", "First step, a funny word, first day at school"), F("who", "Who", Is.WHO), F("date", "Date", Is.DATE), F("note", "The story", Is.LONG)), true),
+    "doc" to Kind2("Document", "file-text", "docs", listOf(F("name", "Name of the document"), F("type", "Type", Is.PICK, listOf("CNIC", "Passport", "Licence", "Degree", "Car papers", "B-Form", "Agreement", "Other")), F("who", "Whose", Is.WHO), F("no", "Number (optional)"), F("till", "Valid until", Is.DATE), F("note", "Where the original is", Is.LONG)), true, true),
+    "lease" to Kind2("Rent", "key-round", "lease", listOf(F("name", "Which house?"), F("way", "I", Is.PICK, listOf("Pay the rent", "Receive the rent")), F("person", "Name of the other side"), F("phone", "Phone", Is.PHONE), F("rent", "Rent a month", Is.MONEY), F("day", "Due on day of the month", Is.NUM), F("from", "Since", Is.DATE), F("to", "Agreement ends", Is.DATE), F("deposit", "Security deposit", Is.MONEY), F("raise", "Raise a year, percent", Is.NUM), F("note", "Note", Is.LONG)), true),
+    "fix" to Kind2("Repair", "wrench", "lease", listOf(F("what", "What was repaired?"), F("cost", "Cost", Is.MONEY), F("date", "Date", Is.DATE), F("by", "Paid by", Is.PICK, listOf("Me", "The other side"))), true),
+    "home" to Kind2("House", "house", "house", listOf(F("name", "House, such as Street 5, G-13"), F("for", "To", Is.PICK, listOf("Rent", "Buy")), F("soc", "Society or area"), F("size", "Size", Is.PICK, Marlas), F("rooms", "Rooms", Is.NUM), F("price", "Rent or price", Is.MONEY), F("adv", "Advance", Is.MONEY), F("bills", "Bills a month", Is.MONEY), F("travel", "Travel a month", Is.MONEY), F("person", "Owner or agent"), F("phone", "Phone", Is.PHONE), F("state", "How far", Is.PICK, listOf("To see", "Liked", "Talking", "Taken", "Rejected")), F("has", "Checked and fine", Is.MANY, listOf("Water", "Gas", "No damp", "Phone signal", "Parking", "Masjid near", "School near", "Papers")), F("stars", "Your rating", Is.STARS), F("seen", "Visit on", Is.DATE), F("note", "Note", Is.LONG)), true),
+    "society" to Kind2("Society", "map-pinned", "society", listOf(F("name", "Society"), F("where", "Where is it?"), F("city", "City", Is.PICK, Cities), F("by", "Under", Is.PICK, listOf("CDA", "RDA", "DHA", "Bahria", "Other")), F("noc", "NOC, as you checked it", Is.PICK, listOf("Approved", "Not approved", "To check")), F("nocOn", "Checked on", Is.DATE), F("has", "Has", Is.MANY, listOf("Gas", "Electricity", "Water", "Carpeted roads", "Security", "Masjid", "School", "Hospital", "Metro near")), F("plots", "Plot sizes, such as 25x50, 30x60"), F("marla", "One marla here is", Is.PICK, listOf("225 sq ft", "250 sq ft", "272.25 sq ft")), F("stars", "Your rating", Is.STARS), F("note", "Note", Is.LONG)), true),
+    "rate" to Kind2("Rate", "trending-up", "society", listOf(F("for", "For", Is.PICK, listOf("Rent", "House sale", "Plot sale")), F("size", "Size", Is.PICK, Marlas), F("price", "Rent or price", Is.MONEY), F("date", "Heard on", Is.DATE), F("src", "Who said it?"))),
+    "loan" to Kind2("Loan", "hand-coins", "loans", listOf(F("name", "Name"), F("way", "Direction", Is.PICK, listOf("They owe me", "I owe them")), F("sum", "Amount", Is.MONEY), F("date", "Given on", Is.DATE), F("due", "To be returned by", Is.DATE), F("phone", "Phone", Is.PHONE), F("note", "What for", Is.LONG)), true),
+    "offer" to Kind2("Offer", "badge-percent", "market", listOf(F("brand", "Brand"), F("what", "Product, such as LED 43 inch"), F("old", "Price before", Is.MONEY), F("new", "Offer price", Is.MONEY), F("off", "Or discount, percent", Is.NUM), F("event", "Event", Is.PICK, EventNames), F("place", "Where did you see it?", Is.PICK, listOf("Billboard", "Shop", "Facebook", "Instagram", "Website", "Newspaper", "TV")), F("shop", "Shop or plaza"), F("from", "From", Is.DATE), F("to", "Until", Is.DATE), F("note", "Note", Is.LONG)), true),
+    "board" to Kind2("Billboard", "rectangle-horizontal", "market", listOf(F("place", "Plaza or road"), F("city", "City", Is.PICK, Cities), F("type", "Type", Is.PICK, listOf("Digital SMD", "Printed", "Pole", "Bridge")), F("size", "Size, such as 20x60 ft"), F("face", "Which traffic sees it?"), F("brand", "Brand on it now"), F("free", "It is empty", Is.YES), F("until", "Free from", Is.DATE), F("agency", "Owner or agency"), F("phone", "Phone", Is.PHONE), F("rent", "Rent a month", Is.MONEY), F("stars", "How well is it seen?", Is.STARS), F("want", "I want this one", Is.YES), F("note", "Note", Is.LONG)), true),
+    "post" to Kind2("Post", "megaphone", "market", listOf(F("title", "What is it about?"), F("date", "Day", Is.DATE), F("time", "Time", Is.TIME), F("on", "Where", Is.MANY, Places), F("state", "State", Is.PICK, listOf("Idea", "Ready", "Posted")), F("text", "Caption", Is.LONG)), true),
+    "wash" to Kind2("Laundry", "washing-machine", "laundry", listOf(F("who", "Given to, or At home"), F("n", "How many pieces", Is.NUM), F("what", "What, such as 3 suits, 2 shirts", Is.LONG), F("date", "Given on", Is.DATE), F("back", "Back on", Is.DATE), F("cost", "Cost", Is.MONEY), F("phone", "Phone", Is.PHONE), F("done", "It came back", Is.YES))),
+    "car" to Kind2("Vehicle", "car", "garage", listOf(F("name", "Car or bike"), F("type", "Type", Is.PICK, listOf("Car", "Bike")), F("reg", "Registration"), F("oil", "Oil change every km", Is.NUM), F("token", "Token tax due", Is.DATE), F("cover", "Insurance until", Is.DATE), F("note", "Note", Is.LONG)), true),
+    "fuel" to Kind2("Fuel", "fuel", "vehicle", listOf(F("odo", "Meter reading, km", Is.NUM), F("litres", "Litres", Is.NUM), F("cost", "Paid", Is.MONEY), F("date", "Date", Is.DATE), F("full", "The tank is full", Is.YES))),
+    "service" to Kind2("Service", "wrench", "vehicle", listOf(F("what", "What", Is.PICK, listOf("Oil change", "Wash", "Tyres", "Battery", "Brakes", "Repair", "Token tax", "Insurance")), F("odo", "Meter reading, km", Is.NUM), F("cost", "Paid", Is.MONEY), F("date", "Date", Is.DATE), F("note", "Workshop and note", Is.LONG)), true),
+    "thing" to Kind2("Thing", "package", "things", listOf(F("name", "What is it?"), F("room", "Room", Is.PICK, listOf("Kitchen", "Lounge", "Bedroom", "Bathroom", "Store", "Office", "Outside")), F("price", "Price", Is.MONEY), F("date", "Bought on", Is.DATE), F("shop", "Shop"), F("till", "Warranty until", Is.DATE), F("no", "Model or serial number"), F("note", "Note", Is.LONG)), true),
+    "clean" to Kind2("Cleaning", "brush-cleaning", "cleaning", listOf(F("name", "What has to be done?"), F("room", "Room", Is.PICK, listOf("Kitchen", "Lounge", "Bedroom", "Bathroom", "Outside", "Whole house")), F("every", "Every how many days", Is.NUM), F("who", "Who does it", Is.WHO))),
+    "bill" to Kind2("Bill", "receipt", "bills", listOf(F("type", "Bill", Is.PICK, listOf("Electricity", "Gas", "Water", "Internet", "Phone", "Maintenance", "Other")), F("sum", "Amount", Is.MONEY), F("due", "Pay by", Is.DATE), F("units", "Units used", Is.NUM), F("no", "Reference number"), F("paid", "Paid", Is.YES), F("note", "Note", Is.LONG)), true),
+    "helper" to Kind2("Helper", "hard-hat", "helpers", listOf(F("name", "Name"), F("job", "Work", Is.PICK, listOf("Maid", "Driver", "Plumber", "Electrician", "AC", "Painter", "Carpenter", "Gardener", "Milkman", "Dhobi", "Other")), F("phone", "Phone", Is.PHONE), F("pay", "Pay a month, or a visit", Is.MONEY), F("stars", "Your rating", Is.STARS), F("note", "Note", Is.LONG))))
+
+object Items { fun of(k: String, m: Extra = Store.db.more) = m.items.filter { it.kind == k }; fun find(id: String) = Store.db.more.items.firstOrNull { it.id == id }
+    fun save(i: Item) = more { m -> m.copy(items = if (m.items.any { it.id == i.id }) m.items.map { if (it.id == i.id) i else it } else m.items + i) }
+    fun change(id: String, f: (Item) -> Item) = more { m -> m.copy(items = m.items.map { if (it.id == id) f(it) else it }) }
+    /** The record goes, and with it all that belongs to it. */
+    fun delete(i: Item) { val gone = Store.db.more.items.filter { it.id == i.id || it.s("ref") == i.id }; more { m -> m.copy(items = m.items - gone.toSet()) }; Store.toast = Store.Toast("Deleted") { more { m -> m.copy(items = m.items + gone.filter { g -> m.items.none { it.id == g.id } }) } } }
+    fun new(k: String, vararg v: Pair<String, String>) = Item("", k, v.toMap())
+    fun title(i: Item): String { val f = Kinds2[i.kind]?.f?.firstOrNull() ?: return ""; return (if (f.type == Is.DATE) i.d(f.k)?.let { fmt(it, "d MMM yyyy") } ?: "" else i.s(f.k)).ifEmpty { Kinds2[i.kind]?.name ?: "" } }
+
+    // ---- rent ----
+    fun dueDay(i: Item, m: YearMonth): LocalDate = m.atDay((i.n("day").toInt().takeIf { it > 0 } ?: 1).coerceIn(1, m.lengthOfMonth()))
+    /** Months from the start until now, the newest first. */
+    fun months(i: Item, now: LocalDate): List<YearMonth> { val a = i.d("from")?.let { YearMonth.from(it) } ?: YearMonth.from(now); val o = ArrayList<YearMonth>(); var m = YearMonth.from(now); while (m >= a && o.size < 60) { o += m; m = m.minusMonths(1) }; return o }
+    fun paid(i: Item, m: YearMonth) = i.log.filter { it.day.startsWith(m.toString()) }.sumOf { it.n }
+    /** Months whose rent is due and not fully paid. */
+    fun owed(i: Item, now: LocalDate) = months(i, now).filter { dueDay(i, it) <= now && paid(i, it) < rentIn(i, it) }
+    /** The rent of a month, raised once for every full year since the start. */
+    fun rentIn(i: Item, m: YearMonth): Double { val a = i.d("from")?.let { YearMonth.from(it) } ?: return i.n("rent"); val y = ChronoUnit.YEARS.between(a, m).toInt().coerceAtLeast(0); return Math.round(i.n("rent") * Math.pow(1 + i.n("raise") / 100, y.toDouble())).toDouble() }
+
+    // ---- loans, cars, cleaning, offers ----
+    fun left(i: Item) = maxOf(0.0, i.n("sum") - i.log.sumOf { it.n })
+    /** Kilometres a litre between full tanks, from all fills but the first. */
+    fun average(l: List<Item>): Double? { val s = l.filter { it.n("odo") > 0 }.sortedBy { it.n("odo") }; val a = s.indexOfFirst { it.on("full") }; val b = s.indexOfLast { it.on("full") }; if (a < 0 || b <= a) return null; val litres = s.subList(a + 1, b + 1).sumOf { it.n("litres") }; return if (litres <= 0) null else (s[b].n("odo") - s[a].n("odo")) / litres }
+    fun nextClean(i: Item, now: LocalDate): LocalDate { val l = i.log.maxOfOrNull { it.day } ?: return now; return LocalDate.parse(l).plusDays((i.n("every").toLong()).coerceAtLeast(1)) }
+    fun off(i: Item): Int? = if (i.n("old") > 0 && i.n("new") > 0 && i.n("new") < i.n("old")) Math.round((1 - i.n("new") / i.n("old")) * 100).toInt() else i.n("off").toInt().takeIf { it in 1..99 }
+    fun seen(i: Item): LocalDate = i.d("from") ?: dayOf(i.at)
+    /** The next time an event comes, about. Eid and Ramzan come eleven days earlier each year. */
+    fun event(n: String, last: LocalDate, now: LocalDate): LocalDate? { fun yearly(f: (Int) -> LocalDate) = f(now.year).let { if (it < now) f(now.year + 1) else it }
+        return when (n) { "11.11" -> yearly { LocalDate.of(it, 11, 11) }; "Black Friday" -> yearly { y -> LocalDate.of(y, 11, 1).let { it.plusDays(((5 - it.dayOfWeek.value + 7) % 7).toLong() + 21) } }; "14 August" -> yearly { LocalDate.of(it, 8, 14) }; "New Year" -> yearly { LocalDate.of(it, 1, 1) }; "Ramzan", "Eid ul Fitr", "Eid ul Adha" -> { var d = last.plusDays(354); while (d < now) d = d.plusDays(354); d }; else -> { var d = last.plusYears(1); while (d < now) d = d.plusYears(1); d } } }
+    fun digits(p: String): String { val d = p.filter(Char::isDigit); return if (d.startsWith("00")) d.drop(2) else if (d.startsWith("0")) "92" + d.drop(1) else d }
+
+    class Call(val at: LocalDateTime, val title: String, val text: String, val go: String)
+    /** Reminders of the coming month. Names of documents never show. */
+    fun calls(x: Extra, now: LocalDateTime): List<Call> { val o = ArrayList<Call>(); val d0 = now.toLocalDate(); val who = x.people.associate { it.id to it.name }
+        fun say(d: LocalDate?, t: String, s: String, go: String, h: Int = 10) { val at = d?.atTime(h, 0) ?: return; if (at > now && at < now.plusDays(32)) o += Call(at, t, s, go) }
+        x.items.forEach { i -> val t = title(i); when (i.kind) {
+            "doc" -> i.d("till")?.let { d -> listOf(30L, 7L).forEach { n -> say(d.minusDays(n), "A document runs out soon", "In $n days. Open Documents to see which one.", "docs") } }
+            "lease" -> { val pay = i.s("way") != "Receive the rent"; (0L..1L).map { YearMonth.from(d0).plusMonths(it) }.forEach { m -> if (paid(i, m) < rentIn(i, m) && (i.d("to") == null || i.d("to")!! >= m.atDay(1))) say(dueDay(i, m), if (pay) "Pay the rent" else "Rent is due", "$t, ${money(rentIn(i, m))}", "house") }; i.d("to")?.let { say(it.minusDays(30), "The rent agreement ends in 30 days", t, "house") } }
+            "loan" -> if (left(i) > 0) i.d("due")?.let { say(it, if (i.s("way") == "I owe them") "Pay back ${i.s("name")}" else "${i.s("name")} was to pay today", money(left(i)), "loans"); say(it.minusDays(2), if (i.s("way") == "I owe them") "Pay back ${i.s("name")} in 2 days" else "${i.s("name")} pays in 2 days", money(left(i)), "loans") }
+            "order" -> if (!i.on("done")) say(i.d("ready"), "Collect from the tailor", listOf(t, i.s("tailor")).filter { it.isNotEmpty() }.joinToString(", "), "family")
+            "school" -> { val f = i.n("day").toInt(); if (f > 0) (0L..1L).map { dueDay(i, YearMonth.from(d0).plusMonths(it)) }.forEach { say(it.minusDays(2), "School fee in 2 days", listOf(who[i.s("who")].orEmpty(), if (i.n("fee") > 0) money(i.n("fee")) else "").filter { x -> x.isNotEmpty() }.joinToString(", "), "family") }; i.d("exam")?.let { say(it.minusDays(1), "Exam tomorrow", who[i.s("who")].orEmpty(), "family", 17) } }
+            "vaccine" -> i.d("next")?.let { say(it.minusDays(1), "A vaccine is due tomorrow", who[i.s("who")].orEmpty(), "family") }
+            "wash" -> if (!i.on("done")) say(i.d("back"), "The laundry should be back", t, "laundry", 17)
+            "car" -> { i.d("token")?.let { say(it.minusDays(7), "Token tax is due in a week", t, "garage") }; i.d("cover")?.let { say(it.minusDays(14), "Insurance ends in two weeks", t, "garage") } }
+            "thing" -> i.d("till")?.let { say(it.minusDays(30), "A warranty ends in 30 days", t, "things") }
+            "clean" -> if (i.n("every") > 0) say(nextClean(i, d0), t, who[i.s("who")]?.let { "It is $it's turn" } ?: "Home cleaning", "cleaning")
+            "bill" -> if (!i.on("paid")) i.d("due")?.let { say(it.minusDays(2), "${i.s("type")} bill in 2 days", money(i.n("sum")), "bills"); say(it, "${i.s("type")} bill is due today", money(i.n("sum")), "bills") }
+            "home" -> say(i.d("seen"), "House visit today", t, "house", 9)
+            "post" -> if (i.s("state") != "Posted") i.d("date")?.let { d -> val at = d.atTime(i.s("time").ifEmpty { "18:00" }.let(LocalTime::parse)); if (at > now && at < now.plusDays(32)) o += Call(at, "Time to post", t, "market") } } }
+        // Children grow: measure again after three months.
+        x.people.filter { it.kid }.forEach { p -> x.items.filter { it.kind == "size" && it.s("who") == p.id }.mapNotNull { it.d("date") }.maxOrNull()?.let { say(it.plusDays(90), "Measure ${p.name} again", "Three months have passed", "family") } }
+        x.items.filter { it.kind == "offer" && it.s("event").isNotEmpty() }.groupBy { it.s("event") }.forEach { (e, l) -> val last = l.maxOf { seen(it) }; event(e, last, d0)?.let { d -> val b = l.mapNotNull { i -> off(i)?.let { i to it } }.maxByOrNull { it.second }; say(d.minusDays(21), "$e in three weeks", b?.let { "${it.first.s("brand")} gave ${it.second}% off last time" } ?: "See what others did last time", "market") } }
+        return o } }
+
+/** Opens WhatsApp with a message ready to send. The user presses send. */
+fun whatsapp(c: Context, phone: String, text: String) { val n = Items.digits(phone); runCatching { if (n.length < 9) c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Send")) else c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$n?text=${Uri.encode(text)}"))) }.onFailure { Store.toast = Store.Toast("WhatsApp could not be opened") } }
+fun phone(c: Context, n: String) { runCatching { c.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n)))) }.onFailure { Store.toast = Store.Toast("There is no phone app") } }
+
+/** The camera at once, for a quick note. Gives the stored picture. */
+@Composable fun rememberCamera(on: (String) -> Unit): () -> Unit { val c = LocalContext.current; val go by rememberUpdatedState(on); var shot by rememberSaveable { mutableStateOf("") }
+    val cam = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> val s = shot; shot = ""; if (ok && s.isNotEmpty()) go("$s|Photo") else if (s.isNotEmpty()) Att.file(s).delete() }
+    val shoot = { val n = Att.fresh("jpg"); shot = n; runCatching { val f = Att.file(n); f.createNewFile(); cam.launch(Att.uri(c, f)) }.onFailure { shot = ""; Store.toast = Store.Toast("There is no camera app") }; Unit }
+    val may = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) shoot() else Store.toast = Store.Toast("The camera is not allowed. You can change that in the phone's settings") }
+    return { if (c.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) shoot() else may.launch(android.Manifest.permission.CAMERA) } }
+
+@Composable private fun Label(s: String) = Txt(s, 14.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 3.dp))
+/** One form for every kind of record. Fields in [hide] are filled in by the page it was opened from. */
+@Composable fun EditItem(i: Item, close: () -> Unit, hide: List<String> = emptyList(), saved: (Item) -> Unit = {}) { val k = Kinds2[i.kind] ?: return; val old = i.id.isNotEmpty(); var x by remember { mutableStateOf(i) }; var pick by remember { mutableStateOf("") }; val c = LocalContext.current; val sc = rememberCoroutineScope()
+    val where = if (i.kind == "board") rememberPlace { a, b -> x = x.put("geo", "$a,$b") } else null
+    Sheet(if (old) Items.title(i) else "New ${k.name.lowercase()}", close) { k.f.filter { it.k !in hide }.forEach { f -> val v = x.s(f.k); val put = { s: String -> x = x.put(f.k, s) }; val side = Modifier.padding(horizontal = 20.dp)
+        when (f.type) {
+            Is.TEXT, Is.LONG -> { if (v.isNotEmpty()) Label(f.label) else Spacer(Modifier.height(8.dp)); Field(v, put, f.label, side, one = f.type == Is.TEXT) }
+            Is.PHONE -> { if (v.isNotEmpty()) Label(f.label) else Spacer(Modifier.height(8.dp)); Field(v, put, f.label, side, opt = KeyboardOptions(keyboardType = KeyboardType.Phone)) }
+            Is.NUM, Is.MONEY -> Row(side.fillMaxWidth().padding(top = 7.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Txt(f.label + if (f.type == Is.MONEY) ", Rs" else "", 16.sp, m = Modifier.weight(1f)); Field(v, { s -> put(s.filter { it.isDigit() || it == '.' }.take(11)) }, f.label, Modifier.width(if (f.type == Is.MONEY) 150.dp else 104.dp), opt = KeyboardOptions(keyboardType = KeyboardType.Decimal)) }
+            Is.DATE -> Option(f.label, false, "calendar", sub = x.d(f.k)?.let { fmt(it, "EEE d MMM yyyy") } ?: "Not set") { pick = f.k }
+            Is.TIME -> Option(f.label, false, "clock", sub = if (v.isEmpty()) "Not set" else clockText(LocalTime.parse(v))) { pick = f.k }
+            Is.PICK, Is.MANY -> { Label(f.label); FlowRow(side, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { val l = x.l(f.k); (f.of + l.filter { it !in f.of }).forEach { o -> Chip(o, o in l) { put(if (f.type == Is.PICK) (if (o in l) "" else o) else (if (o in l) l - o else l + o).joinToString("|")) } } } }
+            Is.STARS -> { Label(f.label); Row(Modifier.padding(horizontal = 12.dp)) { Stars(x.n(f.k).toInt(), 28.dp) { put(if (it == 0) "" else "$it") } } }
+            Is.WHO -> { val p = Store.db.more.people; if (p.isNotEmpty()) { Label(f.label); FlowRow(side, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { p.forEach { o -> Chip("${o.icon} ${o.name}", v == o.id) { put(if (v == o.id) "" else o.id) } } } } }
+            Is.YES -> Row(side.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) { Txt(f.label, 16.sp, m = Modifier.weight(1f)); Onoff(v == "1") { put(if (it) "1" else "") } } } }
+        if (where != null) Option(if (x.s("geo").isEmpty()) "Use the place I am at now" else "Place saved", false, "map-pin", sub = if (x.s("geo").isEmpty()) "Your location is read once, for this board" else "Tap to read it again") { where() }
+        if (k.files) Files(x.files, { x = x.copy(files = it) }, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+        Row(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) { if (old) Btn2("Delete", c = Prio[0]) { close(); Items.delete(i) }; val need = k.f.first(); Btn("Save", Modifier.weight(1f), need.k in hide || x.s(need.k).isNotBlank()) { val n = x.copy(id = i.id.ifEmpty { Store.id() }, v = x.v.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }, at = if (old) i.at else System.currentTimeMillis()); Items.save(n); close(); saved(n) } } }
+    k.f.firstOrNull { it.k == pick }?.let { f -> if (f.type == Is.DATE) PickDate(x.d(f.k), { pick = "" }) { x = x.put(f.k, it?.toString() ?: "") } else PickTime(x.s(f.k).ifEmpty { null }?.let(LocalTime::parse), { pick = "" }) { x = x.put(f.k, it?.toString()?.take(5) ?: "") } } }
+
+/** Reads the location once, after asking. */
+@Composable fun rememberPlace(on: (String, String) -> Unit): () -> Unit { val c = LocalContext.current; val go by rememberUpdatedState(on)
+    @android.annotation.SuppressLint("MissingPermission") fun read() { val m = c.getSystemService(android.location.LocationManager::class.java); val p = listOf("gps", "network", "fused").filter { runCatching { m.isProviderEnabled(it) }.getOrDefault(false) }; if (p.isEmpty()) { Store.toast = Store.Toast("Turn on location on the phone first"); return }; Store.toast = Store.Toast("Reading your place"); var done = false
+        p.forEach { q -> runCatching { androidx.core.location.LocationManagerCompat.getCurrentLocation(m, q, null as android.os.CancellationSignal?, c.mainExecutor) { l -> if (l != null && !done) { done = true; go("%.6f".format(java.util.Locale.ROOT, l.latitude), "%.6f".format(java.util.Locale.ROOT, l.longitude)); Store.toast = Store.Toast("Place saved") } } } } }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) read() else Store.toast = Store.Toast("The location is not allowed. You can change that in the phone's settings") }
+    return { if (c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) read() else ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) } }
+
+/** A small picture of a file, or an icon where there is none. */
+@Composable fun Pic(files: List<String>, icon: String, m: Modifier = Modifier.size(54.dp), side: Int = 220) { val s = files.firstOrNull(Att::isPicture); var i by remember(s) { mutableStateOf<ImageBitmap?>(null) }; LaunchedEffect(s) { i = if (s == null) null else withContext(Dispatchers.IO) { Att.picture(s, side) } }
+    Box(m.clip(RoundedCornerShape(12.dp)).background(pal.ac.copy(alpha = .13f)), Alignment.Center) { val b = i; if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Ico(icon, 23.dp, pal.ac) } }
+/** A row that every list of records uses. */
+@Composable fun Line2(title: String, sub: String, files: List<String> = emptyList(), icon: String = "file", end: String = "", hot: Boolean = false, right: @Composable RowScope.() -> Unit = {}, go: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = go).padding(start = 12.dp, end = 12.dp, top = 7.dp, bottom = 7.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { Pic(files, icon); Column(Modifier.weight(1f)) { Txt(title, 16.sp, FontWeight.Medium, max = 2, lh = 21.sp); if (sub.isNotEmpty()) Txt(sub, 14.sp, c = if (hot) Prio[0] else pal.mut, max = 2, lh = 18.sp) }; if (end.isNotEmpty()) Txt(end, 16.sp, FontWeight.SemiBold); right() }
+/** A page with a title on the wallpaper and a list below it. */
+@Composable fun Shell(title: String, sub: String, nav: Nav, pad: PaddingValues, right: @Composable RowScope.() -> Unit = {}, top: @Composable () -> Unit = {}, body: LazyListScope.() -> Unit) = Column(Modifier.fillMaxSize()) { Hero(title, sub, pad.calculateTopPadding(), { nav.back() }, right); top(); LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding()), content = body) }
+/** What an empty page says, with the button that fills it. */
+fun LazyListScope.first(title: String, text: String, button: String, go: () -> Unit) = item("first") { Card { Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) { Txt(title, 18.sp, FontWeight.SemiBold); Txt(text, 15.sp, c = pal.mut, m = Modifier.padding(top = 4.dp, bottom = 12.dp)); Btn(button, Modifier.fillMaxWidth(), on = go) } } }
+@Composable fun Fact(n: String, v: String, m: Modifier = Modifier, hot: Boolean = false) = Column(m) { Txt(n, 13.sp, c = pal.mut, max = 1); Txt(v, 18.sp, FontWeight.SemiBold, if (hot) Prio[0] else pal.ink, max = 1) }
+
+/** Asks for the PIN before a part that keeps private things. [must] means it can't be opened without one. */
+@Composable fun Gate(part: String, title: String, nav: Nav, pad: PaddingValues, must: Boolean = false, body: @Composable () -> Unit) { val need = must || part in Store.db.more.locked && Lock.on; var open by remember { mutableStateOf(!need) }; LaunchedEffect(resumes) { if (Lock.shut && need) open = false }
+    if (open) body() else Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) { Top(title, nav); if (!Lock.on) Card { Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) { Txt("Set a PIN first", 18.sp, FontWeight.SemiBold); Txt("This part keeps private papers, so it opens only with your PIN. The same PIN then also locks the app.", 15.sp, c = pal.mut, m = Modifier.padding(top = 4.dp, bottom = 12.dp)); Btn("Set a PIN", Modifier.fillMaxWidth()) { nav.go("security") } } }
+        else Card { Spacer(Modifier.height(14.dp)); PinPad("Enter your PIN", false, { if (Lock.check(it)) { open = true; true } else false }); Spacer(Modifier.height(14.dp)) } } }
+@Composable fun PinMenu(part: String) = Menu("ellipsis", "Options", listOf((if (part in Store.db.more.locked) "Open without PIN" else "Ask for the PIN here") to { if (Lock.on) more { it.copy(locked = if (part in it.locked) it.locked - part else it.locked + part) } else Store.toast = Store.Toast("First set a PIN in More, App lock") }), pal.onWall)

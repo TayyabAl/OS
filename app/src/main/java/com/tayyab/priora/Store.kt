@@ -69,6 +69,12 @@ object Store {
     private val copies by lazy { File(app.filesDir, "copies").apply { mkdirs() } }
     private fun daily() { val d = db; if (d.tasks.isNotEmpty() || d.memos.isNotEmpty()) disk.execute { runCatching {
         val f = File(copies, "${LocalDate.now()}.json"); if (!f.exists()) f.writeText(d.json(true).toString()); copies.listFiles()!!.sortedByDescending { it.name }.drop(7).forEach { it.delete() } } } }
+    /** One file with the data and every photo, recording and book. */
+    fun pack(o: java.io.OutputStream) { java.util.zip.ZipOutputStream(o.buffered()).use { z -> z.putNextEntry(java.util.zip.ZipEntry("data.json")); z.write(db.json(true).toString(1).toByteArray()); z.closeEntry(); z.setLevel(1); Att.all().forEach { f -> z.putNextEntry(java.util.zip.ZipEntry("files/${f.name}")); f.inputStream().use { it.copyTo(z) }; z.closeEntry() } } }
+    /** Reads a backup of either kind: the full one, or the single data file of earlier versions. */
+    fun unpack(i: java.io.InputStream): Boolean { val b = i.buffered(); b.mark(4); val zip = b.read() == 'P'.code && b.read() == 'K'.code; b.reset(); if (!zip) return restore(b.readBytes().decodeToString()); var data = ""
+        java.util.zip.ZipInputStream(b).use { z -> while (true) { val e = z.nextEntry ?: break; if (e.name == "data.json") data = z.readBytes().decodeToString() else { val n = e.name.removePrefix("files/"); if (e.name.startsWith("files/") && Regex("[A-Za-z0-9-]{8,60}\\.[a-z0-9]{1,8}").matches(n)) Att.file(n).let { f -> if (!f.exists()) f.outputStream().use { z.copyTo(it) } } } } }
+        return data.isNotEmpty() && restore(data) }
     fun copies(): List<LocalDate> = copies.listFiles().orEmpty().mapNotNull { runCatching { LocalDate.parse(it.nameWithoutExtension) }.getOrNull() }.sortedDescending()
     fun copy(d: LocalDate) = runCatching { restore(File(copies, "$d.json").readText()) }.getOrDefault(false)
 
@@ -172,8 +178,7 @@ object Store {
         val b = runCatching { JSONObject(text).takeIf { it.has("priora") }?.let(::dbOf) }.getOrNull() ?: return false
         val have = db.tasks.map { it.id }.toSet(); val hp = db.projects.map { it.id }.toSet(); val hs = db.sections.map { it.id }.toSet()
         val part = Db(b.tasks.filter { it.id !in have }, b.projects.filter { it.id !in hp }, b.sections.filter { it.id !in hs })
-        edit(Sync.everything(part)) { d -> d.copy(tasks = d.tasks + part.tasks, projects = d.projects + part.projects, sections = d.sections + part.sections,
-            name = d.name.ifEmpty { b.name }, counters = d.counters + b.counters.filter { x -> d.counters.none { it.id == x.id } }, focused = b.focused + d.focused, habits = d.habits + b.habits.filter { x -> d.habits.none { it.id == x.id } }, memos = d.memos + b.memos.filter { x -> d.memos.none { it.id == x.id || x.day.isNotEmpty() && it.day == x.day } }, books = d.books + b.books.filter { x -> d.books.none { it.id == x.id } }, filters = d.filters + b.filters.filter { x -> d.filters.none { it.name == x.name } }) }
+        edit(Sync.everything(part)) { d -> d.copy(tasks = d.tasks + part.tasks, projects = d.projects + part.projects, sections = d.sections + part.sections).join(b) }
         return true
     }
 

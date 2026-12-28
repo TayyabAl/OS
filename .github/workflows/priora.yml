@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 70
     strategy:
       fail-fast: false
-      matrix: { part: [a, b, c, d] }
+      matrix: { part: [a, b, c, d, e] }
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -55,6 +55,6 @@ jobs:
         if: always()
         run: |
           mkdir out && cp Taynum.apk out/ && cp -r shots out/shots && rm -f out/shots/logcat.txt out/shots/*.xml
-          cd out && git init -q -b ${{ matrix.part == 'a' && 'priora-apk' || (matrix.part == 'b' && 'priora-shots' || (matrix.part == 'c' && 'priora-shots-c' || 'priora-shots-d')) }} && git add -A
+          cd out && git init -q -b ${{ matrix.part == 'a' && 'priora-apk' || (matrix.part == 'b' && 'priora-shots' || format('priora-shots-{0}', matrix.part)) }} && git add -A
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ matrix.part == 'a' && 'priora-apk' || (matrix.part == 'b' && 'priora-shots' || (matrix.part == 'c' && 'priora-shots-c' || 'priora-shots-d')) }}
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ matrix.part == 'a' && 'priora-apk' || (matrix.part == 'b' && 'priora-shots' || format('priora-shots-{0}', matrix.part)) }}

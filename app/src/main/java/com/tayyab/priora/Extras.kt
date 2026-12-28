@@ -39,6 +39,7 @@ object Att {
     private val dir get() = File(Store.app.filesDir, "att").apply { mkdirs() }
     fun file(s: String) = File(dir, s.substringBefore('|')); fun name(s: String) = s.substringAfter('|')
     fun uri(c: Context, f: File): Uri = FileProvider.getUriForFile(c, "${c.packageName}.files", f)
+    fun all(): List<File> { val used = used(); return dir.listFiles().orEmpty().filter { it.name in used } }
     fun fresh(ext: String) = UUID.randomUUID().toString() + "." + ext
     /** The stored name, or null when it can't be read or is larger than [max]. */
     fun take(c: Context, u: Uri, max: Long = MAX): String? { var name = u.takeIf { it.scheme == "file" }?.lastPathSegment ?: "File"; runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) name = it.getString(0) ?: name } }
@@ -49,8 +50,9 @@ object Att {
     fun open(c: Context, s: String) { val f = file(s); val t = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension) ?: "*/*"
         try { c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri(c, f), t).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } catch (e: ActivityNotFoundException) { Store.toast = Store.Toast("No app on this phone opens this file") } }
     fun isPicture(s: String) = file(s).extension in listOf("jpg", "jpeg", "png", "webp", "gif", "heic")
+    private fun used(): Set<String> = (Store.db.tasks.flatMap { it.files } + Store.db.memos.flatMap { it.files } + Store.db.reads.flatMap { listOf(it.file, it.cover) } + Store.db.recs.map { it.file } + Store.db.more.files).map { it.substringBefore('|') }.toSet()
     /** Remove files no task has any more. A day of grace keeps Undo working. */
-    fun tidy() { val used = (Store.db.tasks.flatMap { it.files } + Store.db.memos.flatMap { it.files } + Store.db.reads.flatMap { listOf(it.file, it.cover) } + Store.db.recs.map { it.file } + Store.db.more.files).map { it.substringBefore('|') }.toSet(); val old = System.currentTimeMillis() - 86_400_000L; dir.listFiles()?.forEach { if (it.name !in used && it.lastModified() < old) it.delete() } }
+    fun tidy() { val used = used(); val old = System.currentTimeMillis() - 86_400_000L; dir.listFiles()?.forEach { if (it.name !in used && it.lastModified() < old) it.delete() } }
 }
 
 @Composable fun Files(l: List<String>, set: (List<String>) -> Unit, m: Modifier = Modifier) { val c = LocalContext.current; val sc = rememberCoroutineScope(); val now by rememberUpdatedState(l); val put by rememberUpdatedState(set); var shot by rememberSaveable { mutableStateOf("") }

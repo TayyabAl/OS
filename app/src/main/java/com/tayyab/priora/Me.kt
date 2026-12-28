@@ -1,5 +1,8 @@
 package com.tayyab.priora
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -67,12 +70,14 @@ import java.time.LocalDate
 @Composable fun Onoff(v: Boolean, f: (Boolean) -> Unit) = Switch(v, f, colors = SwitchDefaults.colors(checkedTrackColor = pal.ac, checkedThumbColor = pal.onAc, uncheckedTrackColor = pal.soft, uncheckedBorderColor = pal.mut, uncheckedThumbColor = pal.mut))
 
 @Composable fun Backup(nav: Nav, pad: PaddingValues) { val db = Store.db; val c = LocalContext.current; val now = LocalDate.now(); var ask by remember { mutableStateOf<LocalDate?>(null) }
-    val out = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> if (u != null) Store.toast = Store.Toast(if (runCatching { c.contentResolver.openOutputStream(u)!!.use { it.write(db.json(true).toString(1).toByteArray()) } }.isSuccess) "Backup saved" else "The backup could not be saved") }
-    val inn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) Store.toast = Store.Toast(if (runCatching { Store.restore(c.contentResolver.openInputStream(u)!!.use { it.readBytes().decodeToString() }) }.getOrDefault(false)) "Backup restored" else "This file is not a TAYNUM backup") }
+    val sc = rememberCoroutineScope(); var busy by remember { mutableStateOf("") }
+    val out = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u -> if (u != null) sc.launch { busy = "Saving. Large books and videos take a while"; val ok = withContext(Dispatchers.IO) { runCatching { Store.pack(c.contentResolver.openOutputStream(u)!!) }.isSuccess }; busy = ""; if (ok) more { it.copy(saved = System.currentTimeMillis()) }; Store.toast = Store.Toast(if (ok) "Backup saved" else "The backup could not be saved") } }
+    val inn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) sc.launch { busy = "Bringing everything back"; val ok = withContext(Dispatchers.IO) { runCatching { c.contentResolver.openInputStream(u)!!.use { Store.unpack(it) } }.getOrDefault(false) }; busy = ""; Store.toast = Store.Toast(if (ok) "Backup restored" else "This file is not a TAYNUM backup") } }
     ask?.let { d -> Sure("Bring back ${dayName(d)}?", "What was there that day and is missing now comes back. Nothing you have now is removed.", "Bring back", { ask = null }) { Store.toast = Store.Toast(if (Store.copy(d)) "Brought back" else "That copy could not be read") } }
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).verticalScroll(rememberScrollState())) { Top("Backup and restore", nav)
-        Txt("A backup is one file with your tasks, groceries, notes, habits and counters. Photos and files are not in it. Save it to your phone or Google Drive.", 16.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
-        Row(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) { Btn2("Save backup", Modifier.weight(1f), "download") { out.launch("TAYNUM backup $now.json") }; Btn2("Restore", Modifier.weight(1f), "upload") { inn.launch(arrayOf("application/json", "text/*", "application/octet-stream")) } }
-        Head("Daily copies"); Txt("Kept on this phone by itself, for a week. They go when the app is removed.", 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp))
+        Txt("One file with everything: tasks, notes, family, papers, photos, recordings and books. Save it to Google Drive, so that it is there when the phone is not. Your PIN is not in it, and anyone who has the file can read it.", 16.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+        Row(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) { Btn2("Save backup", Modifier.weight(1f), "download") { if (busy.isEmpty()) out.launch("TAYNUM backup $now.zip") }; Btn2("Restore", Modifier.weight(1f), "upload") { if (busy.isEmpty()) inn.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/json", "text/*", "application/octet-stream")) } }
+        if (busy.isNotEmpty()) Txt(busy, 15.sp, FontWeight.Medium, pal.ac, Modifier.padding(horizontal = 20.dp)) else if (db.more.saved > 0) Txt("Last saved ${dayName(dayOf(db.more.saved)).lowercase()}", 15.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp))
+        Head("Daily copies"); Txt("Kept on this phone by itself, for a week, without photos. They go when the app is removed.", 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp))
         val l = remember { Store.copies() }; if (l.isEmpty()) Txt("The first copy is made tomorrow.", 15.sp, m = Modifier.padding(20.dp)); l.forEach { d -> Row(Modifier.fillMaxWidth().clickable { ask = d }.heightIn(min = 54.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Txt(dayName(d), 16.sp, m = Modifier.weight(1f)); Txt("Bring back", 14.sp, FontWeight.SemiBold, pal.ac) } }
         Spacer(Modifier.height(pad.calculateBottomPadding())) } }
