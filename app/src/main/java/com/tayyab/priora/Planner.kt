@@ -4,6 +4,9 @@ package com.tayyab.priora
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -86,7 +89,9 @@ object Planner { val goals = listOf("More sales", "New customers", "A known name
 
 @Composable fun PlannerSheet(close: () -> Unit) { val m = Store.db.more; val biz = m.items.filter { it.kind == "biz" }; var pick by remember { mutableStateOf(biz.firstOrNull()?.id ?: "") }; var x by remember { mutableStateOf(biz.firstOrNull() ?: Item("", "biz", mapOf("type" to "Electronics", "goal" to "More sales", "week" to "3", "on" to "Facebook|Instagram"))) }; val now = LocalDate.now(); var len by remember { mutableStateOf(30L) }; var ur by remember { mutableStateOf(true) }
     Sheet("Plan my posts", close) { if (biz.isNotEmpty()) FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { biz.forEach { b -> Chip(b.s("name"), pick == b.id) { pick = b.id; x = b } }; Chip("Another business", pick.isEmpty(), "plus") { pick = ""; x = Item("", "biz", mapOf("type" to "Services", "goal" to "More sales", "week" to "3", "on" to "Facebook|Instagram")) } }
-        val side = Modifier.padding(horizontal = 20.dp); @Composable fun lab(s: String) = Txt(s, 14.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp)); @Composable fun chips(k: String, l: List<String>, many: Boolean = false) = FlowRow(side, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { val on = x.l(k); l.forEach { o -> Chip(o, o in on) { x = x.put(k, if (many) (if (o in on) on - o else on + o).joinToString("|") else o) } } }
+        val side = Modifier.padding(horizontal = 20.dp)
+        @Composable fun lab(s: String) = Txt(s, 14.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
+        @Composable fun chips(k: String, l: List<String>, many: Boolean = false) = FlowRow(side, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { val on = x.l(k); l.forEach { o -> Chip(o, o in on) { x = x.put(k, if (many) (if (o in on) on - o else on + o).joinToString("|") else o) } } }
         Field(x.s("name"), { x = x.put("name", it) }, "Name of the business", side.padding(vertical = 4.dp)); Field(x.s("sells"), { x = x.put("sells", it) }, "What you sell, such as LED, AC, fridge", side.padding(vertical = 4.dp)); Field(x.s("phone"), { x = x.put("phone", it) }, "WhatsApp number for the posts (optional)", side.padding(vertical = 4.dp), opt = KeyboardOptions(keyboardType = KeyboardType.Phone))
         lab("Kind of business"); chips("type", BizTips.keys.toList()); lab("What do you want?"); chips("goal", Planner.goals); lab("Posts a week"); chips("week", listOf("2", "3", "4", "5", "7")); lab("Where"); chips("on", Places, true); lab("For how long"); FlowRow(side, Arrangement.spacedBy(8.dp)) { listOf(7L to "One week", 30L to "One month", 90L to "Three months").forEach { (d, n) -> Chip(n, len == d) { len = d } } }
         lab("Captions in"); FlowRow(side, Arrangement.spacedBy(8.dp)) { Chip("Roman Urdu", ur) { ur = true }; Chip("English", !ur) { ur = false } }
