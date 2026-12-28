@@ -42,6 +42,13 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The Pomodoro timer. It goes by the clock, so it stays right when the app is closed. */
+/** The beep when a focus or a break is over. It uses the alarm volume, and stays quiet when the phone is on silent. */
+object Beep { private fun prefs() = Store.app.getSharedPreferences("focus", android.content.Context.MODE_PRIVATE)
+    var on: Boolean get() = prefs().getBoolean("beep", true); set(v) = prefs().edit().putBoolean("beep", v).apply()
+    fun play(times: Int, hear: Boolean = false) { if (!hear && !on) return; val a = Store.app.getSystemService(android.media.AudioManager::class.java); val quiet = !hear && a.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL
+        if (times > 1) runCatching { @Suppress("DEPRECATION") (Store.app.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator).vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 350, 250, 350, 250, 350), -1)) }
+        if (quiet) return
+        Thread { runCatching { val t = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 90); try { repeat(times) { t.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 450); Thread.sleep(750) } } finally { t.release() }; android.util.Log.i("Priora", "beep x$times") }.onFailure { android.util.Log.w("Priora", "no beep", it) } }.start() } }
 object Focus {
     fun length(f: FocusState) = when (f.phase) { "Break" -> f.rest; "Long break" -> f.long; else -> f.work }
     private fun set(f: (FocusState) -> FocusState) = Store.edit { it.copy(focus = f(it.focus)) }
@@ -55,7 +62,7 @@ object Focus {
     /** When the time is up: note the minutes, say so, and wait for the user to begin the next part. */
     @Synchronized fun check(): Boolean { val f = Store.db.focus; if (f.phase.isEmpty() || f.end == 0L || f.end > System.currentTimeMillis()) return false; val n = after(f); val day = dayOf(f.end).toString()
         Store.edit { d -> d.copy(focus = n.copy(left = length(n) * 60000L), focused = if (f.phase == "Focus") d.focused + (day to (d.focused[day] ?: 0) + f.work) else d.focused) }
-        Alarms.show(Store.app, 3, if (f.phase == "Focus") "${f.work} minutes of focus done" else "Break is over", if (n.phase == "Focus") "Ready for round ${n.round}?" else "Take ${length(n)} minutes off", null, "focus"); return true }
+        Alarms.show(Store.app, 3, if (f.phase == "Focus") "${f.work} minutes of focus done" else "Break is over", if (n.phase == "Focus") "Ready for round ${n.round}?" else "Take ${length(n)} minutes off", null, "focus"); if (System.currentTimeMillis() - f.end < 90_000) Beep.play(4); return true }
 }
 
 private fun DrawScope.ticks(n: Int, part: Float, on: Color, off: Color, len: Float, inset: Float = 0f) { val r = size.minDimension / 2 - inset
@@ -80,16 +87,17 @@ private fun DrawScope.ticks(n: Int, part: Float, on: Color, off: Color, len: Flo
         Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).clickable { pick = true }.padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Ico("circle-check", 18.dp, pal.mut); Txt(t?.t ?: "Choose a task to work on", 15.sp, FontWeight.Medium, max = 1); Ico("chevron-down", 16.dp, pal.mut) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp)) {
             if (f.phase.isEmpty()) Btn("Start focus", Modifier.weight(1f)) { Focus.start() }
-            else { Btn2("Stop", Modifier.weight(1f)) { Focus.stop() }; Btn2("Skip", Modifier.weight(1f)) { Focus.skip() }; if (run) Btn("Pause", Modifier.weight(1.2f)) { Focus.pause() } else Btn(if (left == all) "Start" else "Go on", Modifier.weight(1.2f)) { Focus.go() } } }
+            else { Btn2("Stop", Modifier.weight(1f)) { Focus.stop(); Beep.play(1) }; Btn2("Skip", Modifier.weight(1f)) { Focus.skip() }; if (run) Btn("Pause", Modifier.weight(1.2f)) { Focus.pause() } else Btn(if (left == all) "Start" else "Go on", Modifier.weight(1.2f)) { Focus.go() } } }
         if (t != null) Lnk("Finish this task") { Store.complete(t.id) }
     } }
     val d = LocalDate.now(); val week = (6L downTo 0L).map { d.minusDays(it) }; val mins = Store.db.focused; val max = maxOf(60, week.maxOf { mins[it.toString()] ?: 0 })
-    Card { Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Txt("${mins[d.toString()] ?: 0} minutes today", 17.sp, FontWeight.SemiBold); Txt("${week.sumOf { mins[it.toString()] ?: 0 }} in the last 7 days", 14.sp, c = pal.mut) }; Lnk("Lengths") { set = true } }
+    Card { Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Txt("${mins[d.toString()] ?: 0} minutes today", 17.sp, FontWeight.SemiBold); Txt("${week.sumOf { mins[it.toString()] ?: 0 }} in the last 7 days", 14.sp, c = pal.mut) }; Lnk("Lengths and beep") { set = true } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) { week.forEach { x -> val v = mins[x.toString()] ?: 0; Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.fillMaxWidth().height((56 * v / max).dp.coerceAtLeast(4.dp)).background(if (v > 0) Gold else pal.line, RoundedCornerShape(5.dp))); Txt(fmt(x, "EEE"), 12.sp, c = pal.mut, m = Modifier.padding(top = 6.dp), max = 1) } } } }
     if (pick) Sheet("Work on", { pick = false }) { Option("No task", f.task.isEmpty()) { Store.edit { it.copy(focus = it.focus.copy(task = "")) }; pick = false }; Store.db.todo.filter { !it.done && it.parent == null && !it.meets }.sortedWith(smart).take(40).forEach { x -> Option(x.t, x.id == f.task, dot = Prio[x.p - 1]) { Store.edit { it.copy(focus = it.focus.copy(task = x.id)) }; pick = false } } }
-    if (set) Sheet("Lengths", { set = false }) { @Composable fun line(n: String, v: Int, step: Int, range: IntRange, unit: String, save: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp).heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) { Txt(n, 16.sp, m = Modifier.weight(1f)); Lnk("−") { save((v - step).coerceIn(range)) }; Txt("$v$unit", 16.sp, FontWeight.SemiBold); Lnk("+") { save((v + step).coerceIn(range)) } }
+    if (set) Sheet("Lengths and beep", { set = false }) { @Composable fun line(n: String, v: Int, step: Int, range: IntRange, unit: String, save: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp).heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) { Txt(n, 16.sp, m = Modifier.weight(1f)); Lnk("−") { save((v - step).coerceIn(range)) }; Txt("$v$unit", 16.sp, FontWeight.SemiBold); Lnk("+") { save((v + step).coerceIn(range)) } }
         fun ch(g: (FocusState) -> FocusState) = Store.edit { it.copy(focus = g(it.focus)) }
-        line("Focus", f.work, 5, 5..120, " min") { v -> ch { it.copy(work = v) } }; line("Break", f.rest, 1, 1..30, " min") { v -> ch { it.copy(rest = v) } }; line("Long break", f.long, 5, 5..60, " min") { v -> ch { it.copy(long = v) } }; line("Rounds before a long break", f.rounds, 1, 2..8, "") { v -> ch { it.copy(rounds = v) } } }
+        line("Focus", f.work, 5, 5..120, " min") { v -> ch { it.copy(work = v) } }; line("Break", f.rest, 1, 1..30, " min") { v -> ch { it.copy(rest = v) } }; line("Long break", f.long, 5, 5..60, " min") { v -> ch { it.copy(long = v) } }; line("Rounds before a long break", f.rounds, 1, 2..8, "") { v -> ch { it.copy(rounds = v) } }
+        var beep by remember { mutableStateOf(Beep.on) }; Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Beep when it stops", 16.sp, m = Modifier.weight(1f)); Lnk("Hear it") { Beep.play(4, true) }; Onoff(beep) { beep = it; Beep.on = it } } }
 }
 
 /** A clock that also shows the day: every task with a time in the coming twelve hours is an arc on it, the next one in gold. */

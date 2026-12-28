@@ -7,7 +7,7 @@ dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb 
 shot() { sleep 1; adb exec-out screencap -p > "shots/$1.png"; }
 see() { for _ in $(seq 1 10); do dump; if grep -qi -- "$1" shots/ui.xml; then echo "Seen: $1"; return 0; fi; sleep 1; done; echo "Not on screen: $1"; BAD=$((BAD+1)); shot "z-missing-$BAD"; if [ $BAD -ge 14 ]; then echo "Errors found: too many, stopping"; exit 1; fi; return 1; }
 tap() { # tap the first thing whose text or label starts with $1
-  local q; for q in 0 1 2 3 4 5 6 7; do dump; grep -qiE "(text|content-desc)=\"[^\"]*$1" shots/ui.xml && break; case $q in 2|3) up;; 4|5|6) dn;; *) sleep 1;; esac; done
+  local q; for q in 0 1 2 3 4 5 6 7 8 9; do dump; grep -qiE "(text|content-desc)=\"[^\"]*$1" shots/ui.xml && break; case $q in 2|3|4) up;; 5|6|7|8) dn;; *) sleep 1;; esac; done
   see "$1" || return 0; read -r x y < <(python3 - "$1" <<'PY'
 import re,sys
 import xml.etree.ElementTree as E
@@ -87,8 +87,8 @@ tap "Marketing"; tap "Add"; tap "Brand"; typ "Haier"; tap "Product, such"; typ "
 tap "Cleaning"; tap "Start with 8"; see "Sweep and mop"; shot 98-cleaning; tap "Done, "; back; tap "Bills"; tap "Add a bill"; tap "Amount"; typ "4500"; hide; up; up; tap "Save"; see "4,500"; shot 99-bills; tap "Paid, "; back; tap "Car"; tap "Add a vehicle"; tap "Car or bike"; typ "Civic"; hide; up; tap "Save"; tap "Civic"; tap "Fuel"; tap "Meter reading"; typ "12000"; tap "Litres"; typ "30"; tap "Paid"; typ "8000"; hide; up; tap "Save"; see "30 litres"; tap "Wash"; see "Last wash"; shot 100-car; back; back
 tap "Laundry"; shot 101-laundry; back; tap "Inventory"; tap "Add a thing"; tap "What is it"; typ "Fridge"; hide; tap "Kitchen"; up; up; up; tap "Save"; see "Fridge"; shot 102-things; back; tap "Helpers"; shot 103-helpers; back; tap "Loans"; tap "Add a loan"; tap "Name"; typ "Ali"; hide; tap "Amount"; typ "5000"; hide; up; up; tap "Save"; see "Rs 5,000"; shot 104-loans; back
 tap "Namaz"; see "Next at"; shot 105-namaz; tap "Remind me at"; up; up; shot 106-namaz2; back; tap "Documents"; see "Set a PIN first"; shot 107-docs; back; tap "Search everything"; tap "Search everything"; typ "civic"; hide; see "vehicle"; shot 108-find; back
-( for i in $(seq 1 60); do adb emu geo fix 73.0565 33.7206 >/dev/null; sleep 2; done ) &
- tap "My area"; tap "Show my area"; for w in "While using"; do tap "$w"; done; sleep 14; shot 112-here; see "Islamabad"; tap "Keep it in"; dump; python3 - <<'PY' > /tmp/sw
+( for i in $(seq 1 60); do adb emu geo fix 73.0565 33.7206 >> /tmp/geo; sleep 2; done ) &
+sleep 1; tail -2 /tmp/geo; adb shell dumpsys location | grep -iE "provider( \[|:)|enabled" | head -8; tap "My area"; tap "Show my area"; for w in "While using"; do tap "$w"; done; sleep 14; shot 112-here; see "Islamabad"; tap "Keep it in"; dump; python3 - <<'PY' > /tmp/sw
 import re
 import xml.etree.ElementTree as E
 N=[n for n in E.parse('shots/ui.xml').iter('node') if n.get('checkable')=='true']
@@ -97,7 +97,7 @@ PY
 adb shell input tap $(cat /tmp/sw); sleep 8; adb shell cmd statusbar expand-notifications; sleep 2; shot 113-herenote; adb shell cmd statusbar collapse; adb shell dumpsys activity services $P | grep -q HereService && echo "Seen: area service" || { echo "Not on screen: area service"; BAD=$((BAD+1)); }; back; tap "Home"; shot 114-herehome; tap "More"
 tap "Help and about"; see "Poore din"; shot 115-help; tap "App mein kya"; shot 116-news; tap "App mein kya"; tap "Kya karna"; typ "waypoint"; hide; tap "Waypoint"; see "Rehmanabad se"; shot 117-helpway; tap "English"; shot 118-helpen; back
 up; up; tap "Backup and restore"; tap "Save"; sleep 3; shot 109-save; tap "Save"; see "Backup saved\|Last saved"; shot 110-saved
-adb root >/dev/null; sleep 3; adb wait-for-device; adb pull "/sdcard/Download/" shots/dl >/dev/null 2>&1; ls -la shots/dl; adb shell pm clear $P >/dev/null; adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3; shot 111-fresh
+back; tap "Focus"; tap "Lengths and beep"; see "Beep when"; shot 119-beep; back; tap "Start focus"; see "Pause"; adb root >/dev/null; sleep 3; adb wait-for-device; adb shell settings put global auto_time 0; adb shell date "$(date -u -d "$(adb shell date -u "+%Y-%m-%d\ %H:%M:%S") 24 minutes 30 seconds" +%m%d%H%M%Y.%S)"; for _ in $(seq 1 60); do adb logcat -d | grep -q "beep x4" && break; sleep 2; done; adb logcat -d | grep -q "beep x4" && echo "Seen: beep" || { echo "Not on screen: beep"; BAD=$((BAD+1)); }; shot 120-over; adb pull "/sdcard/Download/" shots/dl >/dev/null 2>&1; ls -la shots/dl; adb shell pm clear $P >/dev/null; adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3; shot 111-fresh
 elif [ "$1" = c ]; then
 tap "More"; up; tap "Waypoint"; see "Which way today"; shot 40-ways0; tap "Rehmanabad to 26 Number"; see "5 ways"; shot 41-ways; tap "Rehmanabad to 26 Number"; see "Red and Orange Metro"; shot 42-pair; tap "Red and Orange Metro"; see "Faiz Ahmed Faiz"; shot 43-way; tap "Start this journey"; see "On the way to"; shot 44-going; tap "I have arrived"; see "Start this journey"; up; up; tap "Add something along the way"; tap "Name, or what"; typ "Chai Dhaba"; back; tap "4 stars"; tap "Save"; see "Chai Dhaba"; shot 45-pin; back
 tap "By IJP Road"; tap "Choose the ride"; tap "Wagon"; tap "Minutes"; typ "15"; tap "Fare Rs"; typ "60"; back; shot 46-leg; tap "Save"; see "15 min"; back; up; tap "Add the way back"; see "To Rehmanabad"; shot 47-back; back; back
@@ -111,7 +111,7 @@ adb shell input swipe 360 500 360 1400; adb shell input swipe 360 500 360 1400; 
 # a medicine rings at 9 in the morning, and can be ticked from the notification
 adb shell input keyevent HOME; adb root >/dev/null; sleep 3; adb wait-for-device; adb pull "/data/data/$P/cache/share/" shots/share >/dev/null 2>&1; adb shell settings put global auto_time 0; adb shell date "$(date -u -d tomorrow +%m%d)0859$(date -u -d tomorrow +%Y).45"; sleep 35; adb shell cmd statusbar expand-notifications; sleep 2; shot 69-ring; adb shell dumpsys notification --noredact | grep -q "android.title=String (Vitamin D)" && echo "Seen: medicine" || { echo "Not on screen: medicine"; BAD=$((BAD+1)); }
 adb shell input tap 185 648; sleep 2; adb shell cmd statusbar collapse; adb shell am start -W -n $P/.MainActivity >/dev/null; tap "More"; tap "Medical"; see "Not taken, Vitamin D 9:00 AM"; shot 70-after
-adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; tap "More"; up; up; see "Medical"; shot 71-restart
+adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; tap "More"; up; see "Medical"; shot 71-restart
 else
 tap "More"
 # books: one through the file picker, one opened from outside
