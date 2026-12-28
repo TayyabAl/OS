@@ -58,14 +58,17 @@ object Buses { private const val PINK = "For women and girls, free, on school da
     /** The lines with the user's corrections, and his own. */
     fun all(m: Extra): List<Bus> { val by = m.items.filter { it.kind == "line" }.associateBy { it.s("code") }; if (by.isEmpty()) return base
         return base.map { b -> by[b.code]?.let { i -> b.copy(stops = i.l("stops").ifEmpty { b.stops }, own = true) } ?: b } + by.values.filter { i -> base.none { it.code == i.s("code") } && i.l("stops").size > 1 }.map { Bus(it.s("code"), it.s("name"), "Yours", it.n("fare").toInt(), it.n("every").toInt(), "", "", it.l("stops"), true) } }
+    /** "FR-07", "fr 7" and "fr07" are the same bus. */
+    fun plain(s: String) = s.lowercase().filter(Char::isLetterOrDigit).replace(Regex("(?<=[a-z])0+(?=[0-9])"), "")
     fun stations(l: List<Bus>) = l.flatMap { it.stops }.distinct().sorted()
     fun at(l: List<Bus>, s: String) = l.filter { b -> b.stops.any { it.equals(s, true) } }
 
     /** Up to [max] different ways by bus, the quickest first. Pink buses only when asked for. */
-    fun find(all: List<Bus>, from: String, to: String, pink: Boolean = false, max: Int = 4): List<Trip2> { val l = all.filter { it.kind != "Pink" && (it.every > 0 || it.own) || pink && it.kind == "Pink" }; if (from.equals(to, true)) return emptyList(); val o = LinkedHashMap<String, Trip2>()
-        fun add(t: Trip2?) { if (t != null) o.getOrPut(t.key) { t } }
-        add(path(l, from, to, 0)); if (o.isEmpty()) return emptyList(); add(path(l, from, to, 40)); var i = 0
-        while (i < o.size && o.size < 12) { val t = o.values.toList()[i++]; for (r in t.rides) add(path(l.filter { it.code != r.bus.code }, from, to, if (i % 2 == 0) 0 else 25)) }
+    fun find(all: List<Bus>, from: String, to: String, pink: Boolean = false, max: Int = 5): List<Trip2> { val l = all.filter { it.kind != "Pink" && (it.every > 0 || it.own) || pink && it.kind == "Pink" }; if (from.equals(to, true)) return emptyList(); val o = LinkedHashMap<String, Trip2>()
+        // Every line that was used is left out in turn, alone and together with others, to see what else there is.
+        val todo = ArrayDeque<Set<String>>(); todo += emptySet<String>(); val seen = HashSet<Set<String>>(); var runs = 0
+        while (todo.isNotEmpty() && runs < 28) { val no = todo.removeFirst(); if (!seen.add(no)) continue; val left = l.filter { it.code !in no }; for (more in listOf(0, 30)) { runs++; val t = path(left, from, to, more) ?: continue; o.getOrPut(t.key) { t }; t.rides.forEach { todo += no + it.bus.code } } }
+        if (o.isEmpty()) return emptyList()
         val s = o.values.sortedWith(compareBy({ it.min }, { it.changes })); val best = s.first().min; return s.filter { it.min <= best * 2 + 20 && it.changes <= s.minOf { x -> x.changes } + 2 }.take(max) }
     /** The quickest way, where every change costs [more] minutes on top. */
     private fun path(l: List<Bus>, from: String, to: String, more: Int): Trip2? { class At(val b: Int, val p: Int, val cost: Double, val prev: At?, val change: Boolean); val done = HashSet<Pair<Int, Int>>(); val q = java.util.PriorityQueue<At>(compareBy { it.cost }); fun wait(b: Bus) = (if (b.every == 0) 15.0 else b.every / 2.0)
