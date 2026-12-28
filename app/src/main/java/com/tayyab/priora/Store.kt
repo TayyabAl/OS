@@ -46,7 +46,7 @@ object Store {
     var toast by mutableStateOf<Toast?>(null)
     val connected get() = token != null
 
-    class Toast(val text: String, val undo: (() -> Unit)? = null)
+    class Toast(val text: String, val act: String = "Undo", val undo: (() -> Unit)? = null)
 
     private val disk = Executors.newSingleThreadExecutor()
     private val net = Executors.newSingleThreadExecutor()

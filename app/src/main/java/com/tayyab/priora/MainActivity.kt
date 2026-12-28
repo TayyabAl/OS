@@ -121,5 +121,5 @@ private fun tabH() = 64.dp
     val t = Store.toast; var last by remember { mutableStateOf(t) }; if (t != null) last = t
     LaunchedEffect(t) { if (t != null) { delay(if (t.undo != null) 7000 else 3000); if (Store.toast === t) Store.toast = null } }
     AnimatedVisibility(t != null, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) { last?.let { n ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2A2A2D)).padding(start = 16.dp, end = 6.dp).heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) { Txt(n.text, 15.sp, c = Color.White, m = Modifier.weight(1f).padding(vertical = 10.dp)); if (n.undo != null) Lnk("Undo", c = Color(0xFFF5C518)) { n.undo.invoke(); Store.toast = null } } } }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF2A2A2D)).padding(start = 16.dp, end = 6.dp).heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) { Txt(n.text, 15.sp, c = Color.White, m = Modifier.weight(1f).padding(vertical = 10.dp)); if (n.undo != null) Lnk(t.act, c = Color(0xFFF5C518)) { n.undo.invoke(); Store.toast = null } } } }
 }
