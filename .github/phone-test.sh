@@ -24,6 +24,7 @@ trap 'adb logcat -d > shots/logcat.txt || true; grep -E "FATAL EXCEPTION|E Andro
 adb shell settings put global hide_error_dialogs 1
 # the size and large text of a common phone
 adb shell wm size 720x1600; adb shell wm density 320; adb shell settings put system font_scale 1.3; sleep 3
+dn() { adb shell input swipe 360 500 360 1300; sleep 1; }
 up() { adb shell input swipe 360 1150 360 500; sleep 1; }
 adb install -r Taynum.apk
 adb logcat -c
@@ -98,7 +99,7 @@ adb shell am start -W -n $P/.MainActivity -a android.intent.action.VIEW -d file:
 tap "Life"; see "For today"; shot 24a1-life; tap "For today"; tap "Keep this line"; see "Kept"; shot 24a2-lines; back; tap "Last time"; tap "Add the first one"; tap "Went to Islamabad"; shot 24a3-new; tap "Start counting"; see "Just now"; tap "Went to Islamabad"; see "Usually\|All times"; shot 24a4-since; back; back
 tap "Dates"; tap "Add a date"; tap "Whose birthday?"; typ "Ammi"; back; shot 24a5-date; up; tap "Save"; see "Tomorrow"; shot 24a6-dates; back; tap "Memories"; see "Bring back your photos"; shot 24a7-memories; back
 tap "Trips"; tap "Plan a trip"; tap "Place, such as"; typ "Hunza"; back; tap "Create the trip"; see "Day 1"; tap "Add to day 1"; tap "Place or plan"; typ "Attabad Lake"; back; tap "Save"; see "Attabad Lake"; shot 24a8-trip; tap "Packing"; see "ID card"; shot 24a9-packing; tap "Money"; shot 24b1-money; back; shot 24b2-trips; back
-up; tap "Calories"; tap "Add to Lunch"; tap "Chicken biryani"; tap "Roti"; back; see "620"; shot 24b3-food; back; back; up; tap "Private"; see "Set a PIN first"; shot 24b4-private; back; see "Studio"
+up; tap "Calories"; tap "Add to Lunch"; tap "Chicken biryani"; tap "Roti"; back; see "620"; shot 24b3-food; back; back; up; tap "Private"; see "Set a PIN first"; shot 24b4-private; back; dn; dn; see "Studio"
 # the studio: sound, camera, screen, and the PDF with links
 for x in RECORD_AUDIO CAMERA; do adb shell pm grant $P android.permission.$x; done
 tap "Studio"; see "Interview practice"; shot 24A-studio; tap "Audio"; tap "Write a script"; tap "Start from an example"; shot 24B-script; tap "Save the script"; see "Script speed"; tap "Start recording"; sleep 5; shot 24C-audio; tap "Stop recording"; see "Pause\|Play"; shot 24D-rec; tap "Play"; sleep 1; up
