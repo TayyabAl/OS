@@ -42,7 +42,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
-private val Sorts = listOf("Shirt" to "👔", "T-shirt" to "👕", "Trousers" to "👖", "Shalwar kameez" to "🥻", "Suit" to "🤵", "Jacket" to "🧥", "Shoes" to "👞", "Watch" to "⌚", "Other" to "🧣")
+private val Sorts = listOf("Shirt" to "👔", "T-shirt" to "👕", "Trousers" to "👖", "Shalwar kameez" to "🥼", "Suit" to "🤵", "Jacket" to "🧥", "Shoes" to "👞", "Watch" to "⌚", "Other" to "🧣")
 val Uses = listOf("Everyday", "Office", "Interview", "Juma", "Wedding", "Gym")
 private val Whole = listOf("Shalwar kameez", "Suit"); private val Tops = listOf("Shirt", "T-shirt")
 object Wardrobe { fun icon(k: String) = Sorts.firstOrNull { it.first == k }?.second ?: "🧣"
