@@ -92,7 +92,8 @@ object Roads { private fun r(id: String, title: String, km: Int, s: String) = Ro
         nodes.indices.forEach { a -> for (b in a + 1 until nodes.size) if (nodes[a].r != nodes[b].r && gate(a).serves.any { it !in inner && it in gate(b).serves }) both(a, b, 30.0) }; e }
     private fun gate(n: Int) = nodes[n].let { all[it.r].gates[it.g] }
     /** Which roads to take between two places, and where to get on and off. */
-    fun find(from: String, to: String): List<Drive> { fun at(s: String) = nodes.indices.filter { n -> gate(n).serves.any { it.equals(s.trim(), true) } }; val a = at(from); val b = at(to).toSet(); if (a.isEmpty() || b.isEmpty() || from.trim().equals(to.trim(), true)) return emptyList()
+    fun find(from: String, to: String): List<Drive> { fun at(s: String) = nodes.indices.filter { n -> gate(n).serves.any { it.equals(s.trim(), true) } }
+        val a = at(from); val b = at(to).toSet(); if (a.isEmpty() || b.isEmpty() || from.trim().equals(to.trim(), true)) return emptyList()
         val d = DoubleArray(nodes.size) { Double.MAX_VALUE }; val p = IntArray(nodes.size) { -1 }; val done = BooleanArray(nodes.size); a.forEach { d[it] = 0.0 }; var end = -1
         while (true) { val n = nodes.indices.filter { !done[it] && d[it] < Double.MAX_VALUE }.minByOrNull { d[it] } ?: break; if (n in b) { end = n; break }; done[n] = true; edges[n].forEach { (m, w) -> if (d[n] + w < d[m]) { d[m] = d[n] + w; p[m] = n } } }
         if (end < 0) return emptyList(); val path = ArrayList<Int>(); var x = end; while (x >= 0) { path.add(0, x); x = p[x] }
