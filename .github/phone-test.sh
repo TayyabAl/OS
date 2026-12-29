@@ -143,7 +143,7 @@ adb shell input swipe 360 500 360 1400; adb shell input swipe 360 500 360 1400; 
 # a medicine rings at 9 in the morning, and can be ticked from the notification
 adb shell input keyevent HOME; adb root >/dev/null; sleep 3; adb wait-for-device; adb pull "/data/data/$P/cache/share/" shots/share >/dev/null 2>&1; adb shell settings put global auto_time 0; adb shell date "$(date -u -d tomorrow +%m%d)0859$(date -u -d tomorrow +%Y).45"; sleep 35; adb shell cmd statusbar expand-notifications; sleep 2; shot 69-ring; adb shell dumpsys notification --noredact | grep -q "android.title=String (Vitamin D)" && echo "Seen: medicine" || { echo "Not on screen: medicine"; BAD=$((BAD+1)); }
 adb shell input tap 185 648; sleep 2; adb shell cmd statusbar collapse; adb shell am start -W -n $P/.MainActivity >/dev/null; tap "More"; tap "Medical"; see "Not taken, Vitamin D 9:00 AM"; shot 70-after
-adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; tap "More"; up; see "Medical"; shot 71-restart
+adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; tap "More"; up; up; see "Medical"; shot 71-restart
 else
 tap "More"
 # books: one through the file picker, one opened from outside
