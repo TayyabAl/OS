@@ -61,10 +61,10 @@ object Roads { private fun r(id: String, title: String, km: Int, s: String) = Ro
         r("M-4", "Pindi Bhattian to Multan", 309, "Pindi Bhattian:Pindi Bhattian|Sangla Hill:Sangla Hill|Sahianwala:Chiniot,Faisalabad|Deptywala:Faisalabad|Kamalpur:Faisalabad|Aminpur:Aminpur|Painsra:Painsra|Gojra:Gojra|Toba Tek Singh:Toba Tek Singh,Jhang|Waryam Wala:Waryam Wala|Shorkot Cantt:Shorkot|M-3 junction:M-3 junction|Abdul Hakeem:Abdul Hakeem|Makhdoom Pur:Makhdoom Pur Pahoran|Kabirwala:Kabirwala|Shamkot:Khanewal|Shah Rukn-e-Alam:Multan,Vehari|Shah Shams Tabrez:Multan|Sher Shah:Multan"),
         r("M-5", "Multan to Sukkur", 392, "Sher Shah:Multan|Shujaabad:Shujaabad,Lodhran|Jalalpur Pirwala:Jalalpur Pirwala|Jhangra:Bahawalpur|Uch Sharif:Uch Sharif,Alipur|Tarinda Muhammad Panah:Tarinda Muhammad Panah|Zahir Pir:Zahir Pir,Khanpur|Rahim Yar Khan:Rahim Yar Khan|Guddu:Sadiqabad,Kashmore|Ghotki:Ghotki|Pano Aqil:Pano Aqil|Rohri:Sukkur,Rohri"),
         r("M-9", "Hyderabad to Karachi", 136, "Hyderabad:Hyderabad|Jamshoro:Jamshoro,Kotri|Loni Kot:Loni Kot|Thana Bula Khan:Thana Bula Khan|Nooriabad:Nooriabad|Kirthar:Kirthar|DHA City:DHA City Karachi|Bahria Town:Bahria Town Karachi|Dumba Goth:Dumba Goth|Malir:Karachi"),
-        r("M-11", "Lahore to Sialkot", 89, "Kala Shah Kaku:Lahore,Kala Shah Kaku|Narang:Narang Mandi,Muridke|Eminabad:Kamoke,Gujranwala|Pasrur:Pasrur,Daska|Sialkot:Sialkot,Sambrial"),
+        r("M-11", "Lahore to Sialkot", 89, "Kala Shah Kaku|Narang:Narang Mandi,Muridke|Eminabad:Kamoke,Gujranwala|Pasrur:Pasrur,Daska|Sialkot:Sialkot,Sambrial"),
         r("M-14", "Hakla to D.I. Khan", 285, "Hakla:Hakla|Fateh Jang:Fateh Jang|Pindi Gheb:Pindi Gheb|Tarap:Tarap|Daud Khel:Daud Khel|Mianwali:Mianwali|Yarik:Dera Ismail Khan"),
-        r("M-15", "Hasan Abdal to Thakot", 180, "Burhan:Hazara junction|Haripur:Haripur|Havelian:Havelian|Abbottabad:Abbottabad|Mansehra:Mansehra|Battagram:Battagram|Thakot:Thakot,Besham"),
-        r("M-16", "Swat Motorway", 160, "Karnal Sher Khan:Swat junction|Ismaila:Ismaila|Bakhshali:Bakhshali,Mardan|Katlang:Katlang|Palai:Palai,Dargai|Chakdara:Chakdara,Malakand"),
+        r("M-15", "Hasan Abdal to Thakot", 180, "Burhan:Hazara junction|Haripur:Haripur|Havelian:Havelian|Abbottabad:Abbottabad|Mansehra:Mansehra|Battagram:Battagram|Thakot"),
+        r("M-16", "Swat Motorway", 160, "Karnal Sher Khan:Swat junction|Ismaila:Ismaila|Bakhshali|Katlang:Katlang|Palai:Palai,Dargai|Chakdara:Chakdara,Malakand"),
         r("N-5", "Karachi to Torkham, the GT Road", 1819, "Karachi|Thatta|Hyderabad|Moro|Khairpur|Rohri:Sukkur,Rohri|Sadiqabad|Rahim Yar Khan|Bahawalpur|Multan|Khanewal|Sahiwal|Okara|Lahore|Gujranwala|Gujrat|Jhelum|Rawalpindi|Taxila:Taxila,Wah Cantt|Hasan Abdal|Attock|Nowshera|Peshawar|Torkham"),
         r("N-15", "Mansehra to Chilas", 240, "Mansehra|Balakot|Kaghan|Naran|Babusar Top|Chilas"),
         r("N-25", "Karachi to Chaman", 813, "Karachi|Hub|Bela|Khuzdar|Kalat|Quetta|Chaman"),
@@ -89,7 +89,7 @@ object Roads { private fun r(id: String, title: String, km: Int, s: String) = Ro
         fun at(s: String): Int { val (a, b) = s.split("/"); val i = all.indexOfFirst { it.id == a }; return ix[i to all[i].gates.indexOfFirst { it.name == b }]!! }
         joins.forEach { (a, b) -> both(at(a), at(b), 4.0) }
         // Two roads that serve the same town meet through it, more slowly.
-        nodes.indices.forEach { a -> for (b in a + 1 until nodes.size) if (nodes[a].r != nodes[b].r && gate(a).serves.any { it !in inner && it in gate(b).serves }) both(a, b, 30.0) }; e }
+        nodes.indices.forEach { a -> for (b in a + 1 until nodes.size) if (nodes[a].r != nodes[b].r && gate(a).serves.any { it !in inner && it in gate(b).serves }) both(a, b, 45.0) }; e }
     private fun gate(n: Int) = nodes[n].let { all[it.r].gates[it.g] }
     /** Which roads to take between two places, and where to get on and off. */
     fun find(from: String, to: String): List<Drive> { fun at(s: String) = nodes.indices.filter { n -> gate(n).serves.any { it.equals(s.trim(), true) } }
