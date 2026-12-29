@@ -30,7 +30,7 @@ import java.time.LocalDate
     FlowRow(Modifier.padding(top = 2.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(2.dp), maxLines = 1) {
         @Composable fun f(s: String, icon: String? = null, c: Color = pal.mut, dot: Color? = null) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (icon != null) Ico(icon, 13.dp, c); if (dot != null) Box(Modifier.size(8.dp).background(dot, CircleShape)); if (s.isNotEmpty()) Txt(s, 13.sp, c = c, max = 1) }
-        if (t.meets) f("", Kinds.first { it.first == t.kind }.third, taskColor(t))
+        if (t.meets) f(" ", Kinds.first { it.first == t.kind }.third, taskColor(t))
         if (t.p < 4 && !t.done) f(prioText(t.p), "flag", Prio[t.p - 1])
         if (w.isNotEmpty()) f(w, c = if (late) (if (pal.dark) Color(0xFFFF7A70) else Prio[0]) else pal.mut)
         if (t.place.isNotEmpty()) f(t.place, "map-pin")

@@ -62,7 +62,7 @@ import java.time.LocalDate
         row("Morning plan", "What is due today, at 8:00 AM") { sw(db.morning) { v -> Store.edit { it.copy(morning = v) }; if (v) notify() } }
         row("Evening review", "What is done and what is left, at 9:00 PM") { sw(db.evening) { v -> Store.edit { it.copy(evening = v) }; if (v) notify() } }
         row("Voice typing", if (db.voice == "ur-PK") "Urdu. Tap for English" else "English and Roman Urdu. Tap for Urdu", { Store.edit { it.copy(voice = if (it.voice == "ur-PK") "en-PK" else "ur-PK") } }) { Ico("mic", 20.dp, pal.mut) }
-        row("Phone calendar", "Show Google and other calendars here") { sw(db.phoneCal && PhoneCalendar.allowed(c)) { v -> if (v) cal.launch(Manifest.permission.READ_CALENDAR) else Store.edit { it.copy(phoneCal = false) } } }
+        row("Phone calendar", "Show Google and other calendars here", { if (db.phoneCal && PhoneCalendar.allowed(c)) Store.edit { it.copy(phoneCal = false) } else cal.launch(Manifest.permission.READ_CALENDAR) }) { sw(db.phoneCal && PhoneCalendar.allowed(c)) { v -> if (v) cal.launch(Manifest.permission.READ_CALENDAR) else Store.edit { it.copy(phoneCal = false) } } }
         if (db.phoneCal && PhoneCalendar.allowed(c)) row("Calendars to show", db.cals?.let { "${it.size} chosen" } ?: "All accounts", { cals = true }) { Ico("chevron-right", 18.dp, pal.mut) }
         Rule(Modifier.padding(top = 8.dp)); Head("Your name"); Field(name, { v -> name = v; Store.edit { it.copy(name = v.trim()) } }, "Name", Modifier.padding(horizontal = 20.dp))
         Txt("TAYNUM 3.3.1. Prepared by Tayyab Shoukat. Works with Todoist but is not made by Todoist or Anthropic.", 13.sp, c = pal.mut, m = Modifier.padding(20.dp)); Spacer(Modifier.height(pad.calculateBottomPadding()))
