@@ -187,6 +187,11 @@ object Sync {
     /** Copies of the same open entry. The first of each group, with the most in it, is the one to keep. */
     fun twice(l: List<Task>): List<List<Task>> { val kids = l.groupingBy { it.parent }.eachCount(); return l.filter { !it.done && !it.hist && !it.sample && it.parent == null }.groupBy(::same).values.filter { it.size > 1 }.map { g -> g.sortedWith(compareByDescending<Task> { (kids[it.id] ?: 0) * 10 + (if (it.note.isEmpty()) 0 else 3) + it.labels.size + (if (it.rep != null) 2 else 0) + (if (it.price > 0) 1 else 0) }.thenBy { it.at }) } }
 
+    /** The name before the numbers and dates: "* 02. Allah-us-Samad 10,000 (15 din)" and "02. Allah-us-Samad, 10,000 baar" are one. */
+    fun stem(s: String) = s.lowercase().replace(Regex("^[*\\s]*(?:\\d+[.)]\\s*)?"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().split(" ").takeWhile { w -> w.none(Char::isDigit) }.take(3).joinToString(" ")
+    /** Entries of different projects with the same name but other words. Only the user can say whether one is too much. */
+    fun alike(l: List<Task>, names: Map<String, String>): List<List<Task>> { val same = twice(l).flatten().map { it.id }.toSet(); return l.filter { !it.done && !it.hist && !it.sample && it.parent == null && it.kind == "task" && it.id !in same && stem(it.t).length > 5 }.groupBy { stem(it.t) }.values.filter { g -> g.map { it.proj }.distinct().size > 1 }.map { g -> g.sortedWith(compareBy({ names[it.proj.orEmpty()].orEmpty().contains("index", true) }, { it.due ?: "9" })) } }
+
     /** What is only on the phone, as commands for a first connection. [there] holds the ids Todoist already has. */
     fun everything(db: Db, there: Set<String> = emptySet()): List<String> {
         val out = ArrayList<String>()

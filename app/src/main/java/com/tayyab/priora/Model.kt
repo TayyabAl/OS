@@ -52,7 +52,7 @@ data class Counter(val id: String, val name: String, val n: Int = 0, val target:
 data class FocusState(val phase: String = "", val end: Long = 0, val left: Long = 0, val round: Int = 1, val task: String = "", val work: Int = 25, val rest: Int = 5, val long: Int = 15, val rounds: Int = 4)
 
 /** Something for certain days of the week. [log] holds how often it was done on each day. With a [counter] it follows that counter. */
-data class Habit(val id: String, val name: String, val color: String = "green", val on: List<Int> = (1..7).toList(), val target: Int = 1, val time: String = "", val counter: String = "", val log: Map<String, Int> = emptyMap(), val at: Long = 0)
+data class Habit(val id: String, val name: String, val color: String = "green", val on: List<Int> = (1..7).toList(), val target: Int = 1, val time: String = "", val counter: String = "", val log: Map<String, Int> = emptyMap(), val at: Long = 0, /** The times of a day, one for each of [target]. */ val slots: List<String> = emptyList(), /** The first day and the number of days, if it ends. */ val start: String = "", val days: Int = 0)
 /** A note, or with a [day] the diary page of that day. The text carries its bold and lists as Markdown. */
 data class Memo(val id: String, val title: String = "", val body: String = "", val at: Long = 0, val pin: Boolean = false, val color: String = "", val day: String = "", val mood: Int = 0,
     val book: String = "", /** The page this page lies in. */ val parent: String = "", val icon: String = "", /** A wallpaper's name, or one of [files]. */ val cover: String = "",
@@ -151,7 +151,9 @@ data class Db(
     val photo: String = "", val photoPale: Boolean = false, val photoAc: Long = 0x2C3E96,
 ) {
     /** Everything but the shopping, which has a page of its own. */
-    val todo: List<Task> by lazy { tasks.filter { it.kind != "grocery" } }
+    val todo: List<Task> by lazy { tasks.filter { it.kind != "grocery" && (it.proj == null || it.proj !in apart) } }
+    /** Projects that keep to themselves: an index, a list to look things up in. */
+    val apart: Set<String> by lazy { projects.filter { p -> more.items.firstOrNull { it.id == "apart/${p.id}" }?.let { it.s("on") == "1" } ?: p.name.contains(Regex("\\bindex\\b", RegexOption.IGNORE_CASE)) }.map { it.id }.toSet() }
     val shop: List<Task> by lazy { tasks.filter { it.kind == "grocery" } }
 }
 
@@ -204,7 +206,7 @@ fun Db.json(forBackup: Boolean = false) = JSONObject().apply {
     put("focus", focus.let { JSONObject().put("phase", if (forBackup) "" else it.phase).put("end", it.end).put("left", it.left).put("round", it.round).put("task", it.task).put("work", it.work).put("rest", it.rest).put("long", it.long).put("rounds", it.rounds) })
     if (!forBackup) { put("photo", photo); put("photoPale", photoPale); put("photoAc", photoAc) }
     put("evening", evening); put("voice", voice); put("shopMax", shopMax); if (cals != null && !forBackup) put("cals", JSONArray(cals))
-    put("habits", JSONArray(habits.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("on", JSONArray(it.on)).put("target", it.target).put("time", it.time).put("counter", it.counter).put("log", JSONObject(it.log)).put("at", it.at) }))
+    put("habits", JSONArray(habits.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("on", JSONArray(it.on)).put("target", it.target).put("time", it.time).put("counter", it.counter).put("log", JSONObject(it.log)).put("at", it.at).put("slots", JSONArray(it.slots)).put("start", it.start).put("days", it.days) }))
     put("memos", JSONArray(memos.map { JSONObject().put("id", it.id).put("title", it.title).put("body", it.body).put("at", it.at).put("pin", it.pin).put("color", it.color).put("day", it.day).put("mood", it.mood).put("book", it.book).put("parent", it.parent).put("icon", it.icon).put("cover", it.cover).put("tags", JSONArray(it.tags)).put("files", JSONArray(it.files)).put("arch", it.arch).put("trash", it.trash).put("lock", it.lock).put("task", it.task) }))
     put("books", JSONArray(books.map { JSONObject().put("id", it.id).put("name", it.name).put("icon", it.icon).put("color", it.color) })); put("rows", rows)
     put("reads", JSONArray(reads.map { JSONObject().put("id", it.id).put("title", it.title).put("author", it.author).put("file", it.file).put("kind", it.kind).put("cover", it.cover).put("pos", it.pos).put("total", it.total).put("at", it.at).put("added", it.added).put("done", it.done).put("note", it.note).put("marks", JSONArray(it.marks.map { k -> JSONObject().put("pos", k.pos).put("text", k.text).put("lit", k.lit).put("at", k.at) })) }))
@@ -239,7 +241,7 @@ fun dbOf(o: JSONObject) = Db(
     o.optJSONArray("counters").objects().map { Counter(it.getString("id"), it.getString("name"), it.optInt("n"), it.optInt("target"), it.optInt("rounds"), it.optInt("step", 1), it.optString("color", "teal"), it.optJSONObject("days").ints()) },
     (o.optJSONObject("focus") ?: JSONObject()).let { FocusState(it.optString("phase"), it.optLong("end"), it.optLong("left"), it.optInt("round", 1), it.optString("task"), it.optInt("work", 25), it.optInt("rest", 5), it.optInt("long", 15), it.optInt("rounds", 4)) },
     o.optJSONObject("focused").ints(), o.optBoolean("pinNext", true), o.optBoolean("insist"), o.optBoolean("evening", true), if (o.has("cals")) o.optJSONArray("cals").strings() else null, o.optString("voice", "en-PK"),
-    o.optJSONArray("habits").objects().map { h -> Habit(h.getString("id"), h.getString("name"), h.optString("color", "green"), h.optJSONArray("on").let { a -> if (a == null) (1..7).toList() else (0 until a.length()).map { a.getInt(it) } }, h.optInt("target", 1), h.optString("time"), h.optString("counter"), h.optJSONObject("log").ints(), h.optLong("at")) },
+    o.optJSONArray("habits").objects().map { h -> Habit(h.getString("id"), h.getString("name"), h.optString("color", "green"), h.optJSONArray("on").let { a -> if (a == null) (1..7).toList() else (0 until a.length()).map { a.getInt(it) } }, h.optInt("target", 1), h.optString("time"), h.optString("counter"), h.optJSONObject("log").ints(), h.optLong("at"), h.optJSONArray("slots").strings(), h.optString("start"), h.optInt("days")) },
     o.optJSONArray("memos").objects().map { Memo(it.getString("id"), it.optString("title"), it.optString("body"), it.optLong("at"), it.optBoolean("pin"), it.optString("color"), it.optString("day"), it.optInt("mood"), it.optString("book"), it.optString("parent"), it.optString("icon"), it.optString("cover"), it.optJSONArray("tags").strings(), it.optJSONArray("files").strings(), it.optBoolean("arch"), it.optLong("trash"), it.optBoolean("lock"), it.optString("task")) },
     o.optJSONArray("books").objects().map { Book(it.getString("id"), it.getString("name"), it.optString("icon", "📓"), it.optString("color", "blue")) }, o.optBoolean("rows"),
     o.optJSONArray("reads").objects().map { Read(it.getString("id"), it.getString("title"), it.optString("author"), it.optString("file"), it.optString("kind", "epub"), it.optString("cover"), it.optInt("pos"), it.optInt("total"), it.optLong("at"), it.optLong("added"), it.optBoolean("done"), it.optJSONArray("marks").objects().map { k -> Mark(k.optInt("pos"), k.optString("text"), k.optBoolean("lit"), k.optLong("at")) }, it.optString("note")) },

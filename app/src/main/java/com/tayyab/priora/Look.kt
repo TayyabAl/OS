@@ -166,9 +166,8 @@ fun sorter(s: String): Comparator<Task> = when (s) {
         if (icon != null) Ico(icon, 17.dp, tint ?: if (on) pal.onAc else pal.ink); Txt(s, 14.sp, FontWeight.Medium, if (on) pal.onAc else pal.ink, max = 1) }
 }
 @Composable fun Head(s: String, n: Int? = null, m: Modifier = Modifier, c: Color = pal.ink, right: @Composable RowScope.() -> Unit = {}) =
-    if (LocalCard.current) Row(m.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 5.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.background(pal.card, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 7.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Txt(s, 15.sp, FontWeight.SemiBold, c); if (n != null && n > 0) Txt("$n", 14.sp, c = pal.mut) }
-        Spacer(Modifier.weight(1f)); Row(Modifier.background(pal.card, RoundedCornerShape(10.dp)).heightIn(max = 36.dp), verticalAlignment = Alignment.CenterVertically, content = right) }
+    if (LocalCard.current) Row(m.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 5.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pal.card).heightIn(min = 50.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Txt(s, 17.sp, FontWeight.SemiBold, c); if (n != null && n > 0) Txt("$n", 15.sp, c = pal.mut, m = Modifier.padding(start = 8.dp)); Spacer(Modifier.weight(1f)); right() }
     else Row(m.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 18.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Txt(s, 17.sp, FontWeight.SemiBold, c); if (n != null && n > 0) Txt("$n", 15.sp, c = pal.mut, m = Modifier.padding(start = 8.dp)); Spacer(Modifier.weight(1f)); right() }
 /** A white sheet of paper on the wallpaper. */

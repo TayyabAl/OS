@@ -14,7 +14,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** An event from the phone's own calendars (Google, Outlook and so on). Read only. */
-data class Event(val t: String, val start: LocalDateTime, val end: LocalDateTime, val allDay: Boolean, val color: Int, val place: String) {
+data class Event(val t: String, val start: LocalDateTime, val end: LocalDateTime, val allDay: Boolean, val color: Int, val place: String, val cal: String = "") {
     fun on(d: LocalDate) = start.toLocalDate() <= d && (end > d.atStartOfDay() || start.toLocalDate() == d)
 }
 
@@ -33,11 +33,11 @@ object PhoneCalendar {
         ContentUris.appendId(u, from.minusDays(1).atStartOfDay(z).toInstant().toEpochMilli()); ContentUris.appendId(u, to.plusDays(2).atStartOfDay(z).toInstant().toEpochMilli())
         val out = ArrayList<Event>()
         runCatching {
-            c.contentResolver.query(u.build(), arrayOf(Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.DISPLAY_COLOR, Instances.EVENT_LOCATION), if (pick == null) "${Instances.VISIBLE}=1" else "${Instances.CALENDAR_ID} IN (${pick.joinToString(",") { "?" }})", pick?.toTypedArray(), Instances.BEGIN)?.use { q ->
+            c.contentResolver.query(u.build(), arrayOf(Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.DISPLAY_COLOR, Instances.EVENT_LOCATION, Instances.CALENDAR_ID), if (pick == null) "${Instances.VISIBLE}=1" else "${Instances.CALENDAR_ID} IN (${pick.joinToString(",") { "?" }})", pick?.toTypedArray(), Instances.BEGIN)?.use { q ->
                 while (q.moveToNext()) {
                     val all = q.getInt(3) == 1; val zone: ZoneId = if (all) ZoneOffset.UTC else z // whole-day events are stored in UTC
                     fun at(ms: Long) = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
-                    out += Event(q.getString(0) ?: "Event", at(q.getLong(1)), at(q.getLong(2)), all, q.getInt(4), q.getString(5).orEmpty())
+                    out += Event(q.getString(0) ?: "Event", at(q.getLong(1)), at(q.getLong(2)), all, q.getInt(4), q.getString(5).orEmpty(), q.getString(6).orEmpty())
                 }
             }
         }

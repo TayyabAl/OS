@@ -22,8 +22,7 @@ import java.time.LocalTime
     val today = open.filter { it.on(now) == now || (it.day == key && (it.date == null || it.date!! > now)) }.sortedWith(compareBy<Task>({ it.time.takeIf { _ -> it.on(now) == now } ?: "99" }, { it.p }, { it.order }))
     val done = db.todo.filter { it.done && it.parent == null && dayOf(it.doneAt) == now }.sortedByDescending { it.doneAt }
     val events = rememberEvents(now, now)
-    val ideas = open.filter { !it.meets && it.day != key && (it.date == null || it.date!! > now) && it.parent == null }.sortedWith(compareBy<Task> { it.p }.then(smart)).take(4)
-    var showDone by remember { mutableStateOf(false) }; var showIdeas by remember { mutableStateOf(true) }
+    var showDone by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         val hr = LocalTime.now().hour; val n = db.name.trim().split(" ").first()
@@ -33,6 +32,7 @@ import java.time.LocalTime
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
         item("next") { NextCard(nav) }
         item("twice") { TwiceCard() }
+        item("meets") { MeetCard(nav) }
         item("morning") { Morning(nav) }
         item("favs") { FavRow(nav) }
         item("save") { SaveCard(nav) }
@@ -47,16 +47,9 @@ import java.time.LocalTime
         }
         item("th") { if (late.isNotEmpty() || events.isNotEmpty()) Head("Today", today.size, Modifier.animateItem()) }
         events.forEachIndexed { i, e -> item("e$i") { Card { EventRow(e, now) } } }
-        if (today.isEmpty() && events.isEmpty()) item("te") { Empty(if (done.isEmpty()) "Your day is open" else "All done for today", if (ideas.isEmpty()) "Tap Add a task and type it the way you would say it, such as \"Call Ali tomorrow 5pm\"." else "Pick something below, or add a task.") }
+        if (today.isEmpty() && events.isEmpty()) item("te") { Empty(if (done.isEmpty()) "Your day is open" else "All done for today", "Tap Add a task and type it the way you would say it, such as \"Call Ali tomorrow 5pm\".") }
         tasks("t", today, nav, showDate = false)
-        if (done.isNotEmpty()) {
-            item("dh") { Head("Done today", done.size) { Lnk(if (showDone) "Hide" else "Show") { showDone = !showDone } } }
-            if (showDone) tasks("d", done, nav, showDate = false)
-        }
-        if (ideas.isNotEmpty() && today.size < 8) {
-            item("ih") { Head("You could also do") { Lnk(if (showIdeas) "Hide" else "Show") { showIdeas = !showIdeas } } }
-            if (showIdeas) ideas.forEach { t -> item("i" + t.id) { Box(Modifier.animateItem().padding(horizontal = 12.dp, vertical = 3.dp)) { Plain(t, nav, bg = pal.card, shape = RoundedCornerShape(14.dp)) { IcoBtn("plus", "Add ${t.t} to today", pal.ac) { Store.change(t.id) { it.copy(day = key) } } } } } }
-        }
+        if (done.isNotEmpty()) item("done") { Drop("Done today", "${done.size}", showDone, { showDone = !showDone }, { Ico("circle-check", 21.dp, pal.ac) }) { done.forEach { t -> key(t.id) { Plain(t, nav, showDate = false) } } } }
     }
 }
 }
