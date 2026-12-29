@@ -49,7 +49,7 @@ import java.time.temporal.ChronoUnit
 import java.time.YearMonth
 
 /** All calculators. Those that take numbers and give numbers are one list; each has its own page made from it. */
-object Calc { class In(val k: String, val label: String, val start: String = "", val text: Boolean = false, val of: List<String> = emptyList()); class Form(val id: String, val group: String, val name: String, val icon: String, val ins: List<In>, val note: String = "", val out: (V) -> List<Pair<String, String>>)
+object Calc { class In(val k: String, val label: String, val start: String = "", val text: Boolean = false, val of: List<String> = emptyList(), val word: Boolean = false); class Form(val id: String, val group: String, val name: String, val icon: String, val ins: List<In>, val note: String = "", val out: (V) -> List<Pair<String, String>>)
     /** What was typed. Nothing typed counts as 0. */
     class V(private val m: Map<String, String>) { fun n(k: String) = m[k].orEmpty().replace(",", "").toDoubleOrNull() ?: 0.0; fun s(k: String) = m[k].orEmpty() }
     private fun f(d: Double, n: Int = 2): String = if (d.isNaN() || d.isInfinite()) "–" else "%,.${n}f".format(java.util.Locale.ROOT, d).let { if ('.' in it) it.trimEnd('0').trimEnd('.') else it }.let { if (it == "-0") "0" else it }
@@ -69,8 +69,9 @@ object Calc { class In(val k: String, val label: String, val start: String = "",
     private val ratio = In("r", "Mix", "1:2:4", of = listOf("1:1.5:3", "1:2:4", "1:3:6")); private val mort = In("r", "Cement to sand", "1:5", of = listOf("1:3", "1:4", "1:5", "1:6"))
     private const val BAG = 1.25 // cubic feet in a bag of 50 kg
     private const val EST = "An estimate with usual waste. Ask your mason or engineer before you order."
-    val Groups = listOf("Everyday", "Money", "Property", "Car and energy", "Building", "Ads", "KPI", "Analysis")
-    val Forms: List<Form> = listOf(
+    val Groups = listOf("Everyday", "Money", "Property", "Car and energy", "Building", "Ads", "KPI", "Analysis", "Probability", "Markets", "Maths and science")
+    val Forms: List<Form> by lazy { Base + Formula.Forms }
+    private val Base: List<Form> = listOf(
         Form("percent", "Everyday", "Percentage", "percent", listOf(i("a", "First number", "20"), i("b", "Second number", "500"))) { v -> val a = v.n("a"); val b = v.n("b"); listOf("${f(a)}% of ${f(b)}" to f(a * b / 100), "${f(a)} is so much of ${f(b)}" to pc(a * 100 by b, 2), "From ${f(a)} to ${f(b)}" to ((b - a) * 100 by a).let { (if (it > 0) "+" else "") + pc(it, 2) }, "${f(b)} plus ${f(a)}%" to f(b * (1 + a / 100)), "${f(b)} minus ${f(a)}%" to f(b * (1 - a / 100))) },
         Form("discount", "Everyday", "Discount", "tag", listOf(i("p", "Price, Rs"), i("a", "Discount, percent"), i("b", "Extra discount, percent"))) { v -> val x = v.n("p") * (1 - v.n("a") / 100) * (1 - v.n("b") / 100); listOf("You pay" to rs(x), "You save" to rs(v.n("p") - x), "Really off" to pc((v.n("p") - x) * 100 by v.n("p"))) },
         Form("split", "Everyday", "Split a bill", "users", listOf(i("p", "Bill, Rs"), i("t", "Tip, percent", "0"), i("n", "People", "4"))) { v -> val x = v.n("p") * (1 + v.n("t") / 100); listOf("Each pays" to rs(x by v.n("n")), "All together" to rs(x)) },
