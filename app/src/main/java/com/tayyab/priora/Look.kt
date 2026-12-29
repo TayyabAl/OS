@@ -157,8 +157,8 @@ fun sorter(s: String): Comparator<Task> = when (s) {
 @Composable fun Btn(s: String, m: Modifier = Modifier, enabled: Boolean = true, bg: Color = pal.ac, fg: Color = pal.onAc, on: () -> Unit) =
     Button(on, m.heightIn(min = 52.dp), enabled, RoundedCornerShape(14.dp), ButtonDefaults.buttonColors(bg, fg, pal.soft, pal.mut), elevation = null) { Text(s, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = Geist) }
 @Composable fun Btn2(s: String, m: Modifier = Modifier, icon: String? = null, c: Color = pal.ink, on: () -> Unit) =
-    OutlinedButton(on, m.heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, pal.line), colors = ButtonDefaults.outlinedButtonColors(contentColor = c), contentPadding = PaddingValues(horizontal = 16.dp)) {
-        if (icon != null) { Ico(icon, 18.dp, c); Spacer(Modifier.width(8.dp)) }; Text(s, fontSize = 15.sp, fontWeight = FontWeight.Medium, fontFamily = Geist, maxLines = 1) }
+    OutlinedButton(on, m.heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, pal.line), colors = ButtonDefaults.outlinedButtonColors(contentColor = c), contentPadding = PaddingValues(horizontal = 16.dp)) {
+        if (icon != null) { Ico(icon, 18.dp, c); Spacer(Modifier.width(8.dp)) }; Text(s, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = Geist, maxLines = 1) }
 @Composable fun Lnk(s: String, m: Modifier = Modifier, c: Color = pal.ac, on: () -> Unit) = Box(m.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = on).padding(horizontal = 8.dp), Alignment.Center) { Txt(s, 14.sp, FontWeight.SemiBold, c) }
 @Composable fun Chip(s: String, on: Boolean = false, icon: String? = null, tint: Color? = null, m: Modifier = Modifier, click: () -> Unit) {
     val bg by animateColorAsState(if (on) pal.ac else pal.soft, label = "chip")
