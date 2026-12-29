@@ -69,6 +69,8 @@ object Sales { const val GOALS = "goals/sales"
 /** What a shared message or email says about a meeting or a client. */
 object Grab { class Found(val name: String, val phone: String, val date: LocalDate?, val time: LocalTime?, val place: String, val text: String)
     private fun after(t: String, w: String) = Regex("(?im)^\\W*(?:$w)\\s*[:=-]\\s*(.{2,80})$").find(t)?.groupValues?.get(1)?.trim()?.trim('*', ',', '.')
+        // the same within a sentence: "Name: Kamran Traders. Phone ..."
+        ?: Regex("(?i)\\b(?:$w)\\s*:\\s*([^.;\\n]{2,60})").find(t)?.groupValues?.get(1)?.trim()?.trim('*', ',')
     fun phone(t: String) = Regex("(?:\\+?92|0092|0)[\\s-]?3\\d{2}[\\s-]?\\d{3}[\\s-]?\\d{4}|(?:\\+?92|0)[\\s-]?51[\\s-]?\\d{3}[\\s-]?\\d{4}").find(t)?.value?.filter { it.isDigit() || it == '+' }.orEmpty()
     fun read(t: String, now: LocalDate): Found { val lines = t.lines().map { it.trim() }.filter { it.isNotEmpty() }; val best = lines.filter { it.length < 400 }.map { Parse.line(it.take(300), now) }; val w = lines.firstOrNull { it.length < 200 && Regex("(?i)\\b(date|time|when|waqt|tareekh)\\b").containsMatchIn(it) }?.let { Parse.line(it, now) }
         return Found(after(t, "name|client|customer|dealer|contact person|contact|naam|company|with") ?: Regex("(?:with|se)\\s+((?:Mr\\.?|Ms\\.?|Sir)?\\s*[A-Z][\\p{L}]+(?:\\s+[A-Z][\\p{L}]+){0,3})").find(t)?.groupValues?.get(1)?.trim().orEmpty(), phone(t), w?.due ?: best.firstNotNullOfOrNull { it.due }, w?.time ?: best.firstNotNullOfOrNull { it.time }, after(t, "venue|location|address|place|office|jagah|pata").orEmpty(), t.trim()) }
