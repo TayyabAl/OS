@@ -31,6 +31,7 @@ import java.time.LocalTime
         HereLine(nav)
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
         item("next") { NextCard(nav) }
+        item("twice") { TwiceCard() }
         item("morning") { Morning(nav) }
         item("favs") { FavRow(nav) }
         item("save") { SaveCard(nav) }
@@ -59,7 +60,5 @@ import java.time.LocalTime
 }
 }
 
-@Composable fun EventRow(e: Event, d: LocalDate) = Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-    Box(Modifier.width(20.dp), Alignment.Center) { Ico("calendar", 19.dp, pal.mut) }
-    Column(Modifier.weight(1f)) { Txt(e.t, 16.sp, max = 2, lh = 21.sp); Txt(listOf(if (e.allDay) "All day" else (if (e.start.toLocalDate() < d) "Since ${fmt(e.start.toLocalDate(), "d MMM")}" else clockText(e.start.toLocalTime()) + " to " + clockText(e.end.toLocalTime())), e.place).filter { it.isNotBlank() }.joinToString(", "), 13.sp, c = pal.mut, max = 1) }
-}
+@Composable fun EventRow(e: Event, d: LocalDate) { val on = Seen.has(e); Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 2.dp, bottom = 2.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Tick(on, Color(0xFF3569F0), (if (on) "Not done, " else "Done, ") + e.t, 24.dp) { Seen.flip(e) }
+    Column(Modifier.weight(1f).padding(vertical = 6.dp)) { Txt(e.t, 16.sp, c = if (on) pal.mut else pal.ink, max = 2, lh = 21.sp, strike = on); Txt(listOf(if (e.allDay) "All day" else (if (e.start.toLocalDate() < d) "Since ${fmt(e.start.toLocalDate(), "d MMM")}" else clockText(e.start.toLocalTime()) + " to " + clockText(e.end.toLocalTime())), e.place).filter { it.isNotBlank() }.joinToString(", "), 13.sp, c = pal.mut, max = 1) }; Ico("calendar", 18.dp, pal.mut) } }

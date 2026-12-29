@@ -39,7 +39,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** Pages that lie on the wallpaper. */
-val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk", "habits", "notes", "review", "books", "studio", "interview", "life", "lines", "since", "dates", "memories", "food", "trips", "ways", "pair", "stops", "markaz", "area", "wardrobe", "medical", "family", "member", "docs", "loans", "house", "lease", "society", "market", "laundry", "garage", "vehicle", "things", "cleaning", "bills", "helpers", "namaz", "here", "help", "buses", "line", "ride", "meals", "taste", "men")
+val Walls = listOf("home", "projects", "grocery", "claude", "focus", "more", "list", "label", "project", "counter", "desk", "habits", "notes", "review", "books", "studio", "interview", "life", "lines", "since", "dates", "memories", "food", "trips", "ways", "pair", "stops", "markaz", "area", "wardrobe", "medical", "family", "member", "docs", "loans", "house", "lease", "society", "market", "laundry", "garage", "vehicle", "things", "cleaning", "bills", "helpers", "namaz", "here", "help", "buses", "line", "ride", "meals", "taste", "men", "client", "listing", "sectors", "auto", "autoone", "learn", "video", "calm", "parks", "hike", "stays", "roads", "road")
 val Tabs = listOf(Triple("home", "Home", "house"), Triple("calendar", "Calendar", "calendar-days"), Triple("projects", "Lists", "list-checks"), Triple("focus", "Focus", "timer"), Triple("more", "More", "ellipsis"))
 
 data class Place(val name: String, val id: String = "")
@@ -49,6 +49,8 @@ class Nav {
     val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("List"); var focusTab by mutableStateOf("Focus"); var notesTab by mutableStateOf("Notes"); var book by mutableStateOf(""); var draft by mutableStateOf<Draft?>(null)
     /** The long page behind More stays where it was until its tab is pressed again. */
     var moreAt = 0
+    /** A shared text with a link to a video in it. */
+    var video by mutableStateOf<String?>(null)
     val here get() = stack.last(); val root get() = stack.first().name
     fun go(n: String, id: String = "") { if (here != Place(n, id)) stack += Place(n, id) }
     fun tab(n: String) { if (n == "more") moreAt = 0; stack.clear(); stack += Place(n) }
@@ -78,7 +80,7 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("go")?.let { if (it in Walls && Tabs.none { t -> t.first == it } || it == "backup") { nav.tab("home"); nav.go(it) } else nav.tab(it) }
         if (i.action == "com.tayyab.priora.NEW") nav.add()
         if (i.action == Intent.ACTION_VIEW) i.data?.let { u -> Books.add(this, u) { id -> if (id != null) { nav.tab("more"); nav.go("books"); nav.go("read", id) } } }
-        if (i.action == Intent.ACTION_SEND) nav.add(text = i.getStringExtra(Intent.EXTRA_TEXT).orEmpty().replace('\n', ' ').take(300))
+        if (i.action == Intent.ACTION_SEND) { val x = i.getStringExtra(Intent.EXTRA_TEXT).orEmpty(); if (Learn.link(x) != null) nav.video = listOf(i.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty(), x).filter { it.isNotBlank() }.joinToString(" ").take(600) else nav.add(text = x.replace('\n', ' ').take(300)) }
     }
 }
 
@@ -94,7 +96,7 @@ class MainActivity : ComponentActivity() {
         AnimatedContent(nav.here, transitionSpec = { fadeIn(tween(170, 70)) togetherWith fadeOut(tween(70)) }, label = "place") { p -> val w = p.name in Walls; CompositionLocalProvider(LocalCard provides w) { Box(Modifier.fillMaxSize().background(if (w) Color.Transparent else pal.bg)) { when (p.name) {
             "home" -> Home(nav, pad); "calendar" -> Calendar(nav, pad); "projects" -> Projects(nav, pad); "grocery" -> Groceries(nav, pad); "claude" -> ClaudeView(nav, pad); "me" -> Me(nav, pad); "themes" -> ThemesView(nav, pad); "filter" -> Search(nav, pad, Store.db.filters.firstOrNull { it.name == p.id }); "search" -> Search(nav, pad)
             "focus" -> FocusView(nav, pad); "more" -> MorePage(nav, pad); "find" -> FindPage(nav, pad); "desk" -> Desk(nav); "counter" -> CounterPage(p.id, nav, pad); "security" -> Security(nav, pad); "backup" -> Backup(nav, pad); "habits" -> HabitsPage(nav, pad); "notes" -> NotesPage(nav, pad); "note" -> NotePage(p.id, nav, pad); "draw" -> DrawPage(p.id, nav, pad); "books" -> Shelf(nav, pad); "read" -> ReadPage(p.id, nav, pad); "studio" -> StudioPage(nav, pad); "interview" -> InterviewPage(nav, pad); "life" -> LifePage(nav, pad); "lines" -> LinesPage(nav, pad); "since" -> SincePage(nav, pad); "dates" -> DatesPage(nav, pad); "memories" -> MemoriesPage(nav, pad); "food" -> FoodPage(nav, pad); "trips" -> TripsPage(nav, pad); "trip" -> TripPage(p.id, nav, pad); "ways" -> WaysPage(nav, pad); "pair" -> PairPage(p.id, nav, pad); "way" -> WayPage(p.id, nav, pad); "stops" -> StopsPage(nav, pad); "markaz" -> MarkazPage(nav, pad); "area" -> AreaPage(p.id, nav, pad); "wardrobe" -> WardrobePage(nav, pad); "medical" -> MedicalPage(nav, pad); "family" -> FamilyPage(nav, pad); "member" -> MemberPage(p.id, nav, pad); "docs" -> DocsPage(nav, pad); "loans" -> LoansPage(nav, pad); "house" -> HousePage(nav, pad); "lease" -> LeasePage(p.id, nav, pad); "society" -> SocietyPage(p.id, nav, pad); "market" -> MarketPage(nav, pad)
-            "laundry" -> LaundryPage(nav, pad); "garage" -> GaragePage(nav, pad); "vehicle" -> VehiclePage(p.id, nav, pad); "things" -> ThingsPage(nav, pad); "cleaning" -> CleaningPage(nav, pad); "bills" -> BillsPage(nav, pad); "helpers" -> HelpersPage(nav, pad); "namaz" -> NamazPage(nav, pad); "here" -> HerePage(nav, pad); "buses" -> BusesPage(nav, pad); "line" -> LinePage(p.id, nav, pad); "ride" -> RidePage(p.id, nav, pad); "meals" -> MealsPage(nav, pad); "taste" -> TastePage(nav, pad); "men" -> MenPage(nav, pad); "help" -> HelpPage(nav, pad, p.id); "sinceone" -> SinceOne(p.id, nav, pad); "private" -> PrivatePage(nav, pad); "rec" -> RecPage(p.id, nav, pad); "take" -> TakePage(p.id.substringAfter(':'), p.id.substringBefore(':'), nav, pad); "review" -> ReviewPage(nav, pad); "report" -> ReportPage(nav, pad)
+            "laundry" -> LaundryPage(nav, pad); "garage" -> GaragePage(nav, pad); "vehicle" -> VehiclePage(p.id, nav, pad); "things" -> ThingsPage(nav, pad); "cleaning" -> CleaningPage(nav, pad); "bills" -> BillsPage(nav, pad); "helpers" -> HelpersPage(nav, pad); "namaz" -> NamazPage(nav, pad); "here" -> HerePage(nav, pad); "buses" -> BusesPage(nav, pad); "line" -> LinePage(p.id, nav, pad); "ride" -> RidePage(p.id, nav, pad); "meals" -> MealsPage(nav, pad); "taste" -> TastePage(nav, pad); "men" -> MenPage(nav, pad); "client" -> ClientPage(p.id, nav, pad); "listing" -> ListingPage(p.id, nav, pad); "sectors" -> SectorsPage(nav, pad); "auto" -> TradePage(nav, pad); "autoone" -> TradeOne(p.id, nav, pad); "learn" -> LearnPage(nav, pad); "video" -> VideoPage(p.id, nav, pad); "calm" -> CalmPage(nav, pad); "parks" -> ParksPage(nav, pad); "hike" -> HikePage(p.id, nav, pad); "stays" -> StaysPage(nav, pad); "roads" -> RoadsPage(nav, pad); "road" -> RoadPage(p.id, nav, pad); "help" -> HelpPage(nav, pad, p.id); "sinceone" -> SinceOne(p.id, nav, pad); "private" -> PrivatePage(nav, pad); "rec" -> RecPage(p.id, nav, pad); "take" -> TakePage(p.id.substringAfter(':'), p.id.substringBefore(':'), nav, pad); "review" -> ReviewPage(nav, pad); "report" -> ReportPage(nav, pad)
             "list" -> SmartList(p.id, nav, pad); "label" -> LabelList(p.id, nav, pad); "project" -> ProjectView(p.id, nav, pad); "task" -> TaskView(p.id, nav, pad) } } } }
         // Lists scroll behind the clock without showing through it.
         if (!wall && here != "read" && here != "take") Box(Modifier.fillMaxWidth().height(sys.calculateTopPadding()).background(pal.bg))
@@ -108,6 +110,7 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { nav.tab(id) }.semantics { selected = on }, Arrangement.Center, Alignment.CenterHorizontally) { Box(Modifier.width(54.dp).height(30.dp).background(if (on) pal.ac.copy(alpha = .14f) else Color.Transparent, RoundedCornerShape(15.dp)), Alignment.Center) { Ico(i, 23.dp, if (on) pal.ac else pal.mut) }; Txt(n, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) pal.ac else pal.mut, Modifier.padding(top = 2.dp), 1) } } } }
             }
         }
+        nav.video?.let { x -> key(x) { SaveVideo(x, { nav.video = null }, { nav.add(text = x.replace('\n', ' ').take(300)) }) { nav.go("video", it) } } }
         nav.draft?.let { key(it) { QuickAdd(it, { x -> nav.draft = x }) { nav.draft = null } } }
     }
 }

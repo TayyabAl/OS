@@ -167,6 +167,12 @@ object Store {
         edit(listOf(Sync.cmd("section_add", JSONObject().put("name", name).put("project_id", proj), s.id))) { it.copy(sections = it.sections + s) }
     }
 
+    /** Takes the copies away and keeps the first of every group. */
+    fun tidyTwice(g: List<List<Task>>) { val gone = g.flatMap { it.drop(1) }; if (gone.isEmpty()) return; val ids = gone.map { it.id }.toSet(); val kids = db.tasks.filter { it.parent in ids }; val to = g.flatMap { x -> x.drop(1).map { it.id to x.first().id } }.toMap(); val old = gone
+        // Subtasks of a copy move to the one that stays.
+        edit(kids.map { Sync.cmd("item_move", JSONObject().put("id", it.id).put("parent_id", to.getValue(it.parent!!))) } + gone.map { Sync.cmd("item_delete", JSONObject().put("id", it.id)) }) { d -> d.copy(tasks = d.tasks.filter { it.id !in ids }.map { if (it.parent in ids) it.copy(parent = to[it.parent]) else it }) }
+        toast = Toast("${plural(old.size, "copy").replace("copys", "copies")} removed") { val back = old.map { it.copy(id = id()) }; edit(back.map(Sync::addTask)) { d -> d.copy(tasks = d.tasks + back) } } }
+
     fun clearSamples() = edit { d ->
         val sp = d.projects.filter { it.sample }.map { it.id }.toSet()
         // A real task that was put in a sample project moves to the Inbox.
@@ -177,7 +183,7 @@ object Store {
     fun restore(text: String): Boolean {
         val b = runCatching { JSONObject(text).takeIf { it.has("priora") }?.let(::dbOf) }.getOrNull() ?: return false
         val have = db.tasks.map { it.id }.toSet(); val hp = db.projects.map { it.id }.toSet(); val hs = db.sections.map { it.id }.toSet()
-        val part = Db(b.tasks.filter { it.id !in have }, b.projects.filter { it.id !in hp }, b.sections.filter { it.id !in hs })
+        val say = db.tasks.filter { !it.done }.map(Sync::same).toSet(); val part = Db(b.tasks.filter { it.id !in have && (it.done || it.hist || it.parent != null || Sync.same(it) !in say) }, b.projects.filter { it.id !in hp }, b.sections.filter { it.id !in hs })
         edit(Sync.everything(part)) { d -> d.copy(tasks = d.tasks + part.tasks, projects = d.projects + part.projects, sections = d.sections + part.sections).join(b) }
         return true
     }
@@ -205,7 +211,7 @@ object Store {
                 prefs.edit().putString("token", lock(t)).commit()
                 synchronized(this) {
                     clearSamples()
-                    val mine = db; val push = Sync.everything(mine)
+                    val mine = Sync.meet(db, first); val there = listOf("items", "projects", "sections").flatMap { k -> first.optJSONArray(k).objects().filter { !it.optBoolean("is_deleted") && !it.optBoolean("checked") }.map { it.getString("id") } }.toSet(); val push = Sync.everything(mine, there)
                     db = Sync.apply(mine.copy(queue = push, syncToken = "*"), first, emptyList()).db
                     save(db)
                 }

@@ -63,7 +63,7 @@ import java.time.LocalDate
         row("Phone calendar", "Show Google and other calendars here") { sw(db.phoneCal && PhoneCalendar.allowed(c)) { v -> if (v) cal.launch(Manifest.permission.READ_CALENDAR) else Store.edit { it.copy(phoneCal = false) } } }
         if (db.phoneCal && PhoneCalendar.allowed(c)) row("Calendars to show", db.cals?.let { "${it.size} chosen" } ?: "All accounts", { cals = true }) { Ico("chevron-right", 18.dp, pal.mut) }
         Rule(Modifier.padding(top = 8.dp)); Head("Your name"); Field(name, { v -> name = v; Store.edit { it.copy(name = v.trim()) } }, "Name", Modifier.padding(horizontal = 20.dp))
-        Txt("TAYNUM 2.1. Prepared by Tayyab Shoukat. Works with Todoist but is not made by Todoist or Anthropic.", 13.sp, c = pal.mut, m = Modifier.padding(20.dp)); Spacer(Modifier.height(pad.calculateBottomPadding()))
+        Txt("TAYNUM 3.2. Prepared by Tayyab Shoukat. Works with Todoist but is not made by Todoist or Anthropic.", 13.sp, c = pal.mut, m = Modifier.padding(20.dp)); Spacer(Modifier.height(pad.calculateBottomPadding()))
     }
 }
 

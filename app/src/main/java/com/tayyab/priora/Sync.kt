@@ -169,14 +169,34 @@ object Sync {
         ), problems)
     }
 
-    /** Everything already on the phone, as commands for a first connection. */
-    fun everything(db: Db): List<String> {
+    private fun plain(s: String) = s.trim().lowercase().replace(Regex("\\s+"), " ")
+    /** Two entries that say the same: same words, day, time, project and kind. */
+    fun same(t: Task) = listOf(plain(t.t), t.due, t.time, t.parent, t.proj, t.kind)
+    /** Before a first connection: what is on the phone and in Todoist under the same name gets Todoist's id, so nothing is sent twice. */
+    fun meet(db: Db, r: JSONObject): Db { val rp = r.optJSONArray("projects").objects().filter { !it.optBoolean("is_deleted") && !it.optBoolean("is_archived") }; val inbox = rp.firstOrNull { it.optBoolean("inbox_project") || it.optBoolean("is_inbox_project") }?.getString("id"); val ids = HashMap<String, String>()
+        fun id(x: String?) = if (x == null) null else ids[x] ?: x
+        val there = rp.map { it.getString("id") }.toSet(); val freeP = rp.filter { it.getString("id") != inbox && db.projects.none { p -> p.id == it.getString("id") } }.toMutableList()
+        db.projects.filter { !it.sample && it.id !in there }.forEach { p -> freeP.firstOrNull { plain(it.optString("name")) == plain(p.name) }?.let { ids[p.id] = it.getString("id"); freeP -= it } }
+        val rs = r.optJSONArray("sections").objects().filter { !it.optBoolean("is_deleted") }; val sIds = rs.map { it.getString("id") }.toSet()
+        db.sections.filter { it.id !in sIds }.forEach { s -> rs.firstOrNull { it.optString("project_id") == id(s.proj) && plain(it.optString("name")) == plain(s.name) && it.getString("id") !in ids.values }?.let { ids[s.id] = it.getString("id") } }
+        val ri = r.optJSONArray("items").objects().filter { !it.optBoolean("is_deleted") && !it.optBoolean("checked") }.map { task(it, null, inbox) }; val tIds = ri.map { it.id }.toSet(); val free = ri.filter { x -> db.tasks.none { it.id == x.id } }.toMutableList()
+        // Parents first, so that subtasks can be found under them. The project may differ, as long as the words and the day agree.
+        val open = db.tasks.filter { !it.sample && !it.done && !it.hist && it.id !in tIds }.sortedBy { it.parent != null }
+        for (t in open) { val hit = free.filter { plain(it.t) == plain(t.t) && it.due == t.due && it.parent == id(t.parent) && (it.time == t.time || it.time == null || t.time == null) }.let { l -> l.firstOrNull { it.proj == id(t.proj) } ?: l.firstOrNull() } ?: continue; ids[t.id] = hit.id; free -= hit }
+        return if (ids.isEmpty()) db else db.copy(projects = db.projects.map { it.copy(id = id(it.id)!!) }, sections = db.sections.map { it.copy(id = id(it.id)!!, proj = id(it.proj)!!) }, tasks = db.tasks.map { it.copy(id = id(it.id)!!, proj = id(it.proj), sec = id(it.sec), parent = id(it.parent)) }, memos = db.memos.map { if (it.task.isEmpty()) it else it.copy(task = id(it.task)!!) }) }
+    /** Copies of the same open entry. The first of each group, with the most in it, is the one to keep. */
+    fun twice(l: List<Task>): List<List<Task>> { val kids = l.groupingBy { it.parent }.eachCount(); return l.filter { !it.done && !it.hist && !it.sample && it.parent == null }.groupBy(::same).values.filter { it.size > 1 }.map { g -> g.sortedWith(compareByDescending<Task> { (kids[it.id] ?: 0) * 10 + (if (it.note.isEmpty()) 0 else 3) + it.labels.size + (if (it.rep != null) 2 else 0) + (if (it.price > 0) 1 else 0) }.thenBy { it.at }) } }
+
+    /** What is only on the phone, as commands for a first connection. [there] holds the ids Todoist already has. */
+    fun everything(db: Db, there: Set<String> = emptySet()): List<String> {
         val out = ArrayList<String>()
-        db.projects.filter { !it.sample }.forEach { out += cmd("project_add", JSONObject().put("name", it.name).put("color", it.color), it.id) }
+        db.projects.filter { !it.sample && it.id !in there }.forEach { out += cmd("project_add", JSONObject().put("name", it.name).put("color", it.color), it.id) }
         val live = db.projects.filter { !it.sample }.map { it.id }.toSet()
-        db.sections.filter { it.proj in live }.forEach { out += cmd("section_add", JSONObject().put("name", it.name).put("project_id", it.proj), it.id) }
+        db.sections.filter { it.proj in live && it.id !in there }.forEach { out += cmd("section_add", JSONObject().put("name", it.name).put("project_id", it.proj), it.id) }
         val open = db.tasks.filter { !it.sample && !it.done && !it.hist }; val ids = open.map { it.id }.toSet()
-        (open.filter { it.parent == null } + open.filter { it.parent != null && it.parent in ids }).forEach { out += addTask(it) }
+        (open.filter { it.parent == null } + open.filter { it.parent != null && it.parent in ids }).filter { it.id !in there }.forEach { out += addTask(it) }
+        // Ticked here while the two were apart.
+        db.tasks.filter { it.done && !it.hist && it.id in there }.forEach { out += cmd("item_close", JSONObject().put("id", it.id)) }
         return out
     }
 }
