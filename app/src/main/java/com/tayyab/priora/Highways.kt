@@ -57,7 +57,7 @@ object Roads { private fun r(id: String, title: String, km: Int, s: String) = Ro
     val all = listOf(
         r("M-1", "Islamabad to Peshawar", 155, "Islamabad:Islamabad,Rawalpindi|Airport link:Islamabad Airport|Fateh Jang Road:Taxila,Wah Cantt|Hakla:Hakla|AWT and Sangjani:Sangjani|Brahma Bahtar:Brahma Bahtar|Burhan:Attock,Hasan Abdal|Hazara junction:Hazara junction|Ghazi:Ghazi,Lawrencepur|Chach:Chach,Hazro|Swabi:Swabi,Topi,Jehangira|Swat junction:Swat junction|Wali:Wali|Rashakai:Mardan,Risalpur|Nowshera:Nowshera|Charsadda:Charsadda|Peshawar Ring Road:Peshawar"),
         r("M-2", "Islamabad to Lahore", 375, "Islamabad:Islamabad,Rawalpindi|Thalian:Islamabad Airport|Chakri:Chakri|Neelah Dullah:Neelah Dullah|Balkasar:Chakwal,Talagang|Kallar Kahar:Kallar Kahar,Choa Saidan Shah,Katas Raj|Lilla:Lilla,Pind Dadan Khan|Bhera:Bhera|Salam:Salam,Bhalwal,Sargodha|Kot Momin:Kot Momin|Makhdoom:Makhdoom|Pindi Bhattian:Pindi Bhattian,Hafizabad|Sukheki:Sukheki|Khanqah Dogran:Khanqah Dogran|Hiran Minar:Hiran Minar|Sheikhupura:Sheikhupura|Kala Shah Kaku:Kala Shah Kaku|Faizpur:Faizpur|Babu Sabu:Lahore|Thokar Niaz Baig:Lahore"),
-        r("M-3", "Lahore to Abdul Hakeem", 230, "Lahore junction:Lahore|Sharaqpur:Sharaqpur|Nankana Sahib:Nankana Sahib|Jaranwala:Jaranwala,Syedwala|Samundri:Samundri,Tandlianwala|Rajana:Rajana,Kamalia|Pir Mahal:Pir Mahal|Darkhana:Darkhana"),
+        r("M-3", "Lahore to Abdul Hakeem", 230, "Lahore junction:Lahore junction|Sharaqpur:Sharaqpur|Nankana Sahib:Nankana Sahib|Jaranwala:Jaranwala,Syedwala|Samundri:Samundri,Tandlianwala|Rajana:Rajana,Kamalia|Pir Mahal:Pir Mahal|Darkhana:Darkhana"),
         r("M-4", "Pindi Bhattian to Multan", 309, "Pindi Bhattian:Pindi Bhattian|Sangla Hill:Sangla Hill|Sahianwala:Chiniot,Faisalabad|Deptywala:Faisalabad|Kamalpur:Faisalabad|Aminpur:Aminpur|Painsra:Painsra|Gojra:Gojra|Toba Tek Singh:Toba Tek Singh,Jhang|Waryam Wala:Waryam Wala|Shorkot Cantt:Shorkot|M-3 junction:M-3 junction|Abdul Hakeem:Abdul Hakeem|Makhdoom Pur:Makhdoom Pur Pahoran|Kabirwala:Kabirwala|Shamkot:Khanewal|Shah Rukn-e-Alam:Multan,Vehari|Shah Shams Tabrez:Multan|Sher Shah:Multan"),
         r("M-5", "Multan to Sukkur", 392, "Sher Shah:Multan|Shujaabad:Shujaabad,Lodhran|Jalalpur Pirwala:Jalalpur Pirwala|Jhangra:Bahawalpur|Uch Sharif:Uch Sharif,Alipur|Tarinda Muhammad Panah:Tarinda Muhammad Panah|Zahir Pir:Zahir Pir,Khanpur|Rahim Yar Khan:Rahim Yar Khan|Guddu:Sadiqabad,Kashmore|Ghotki:Ghotki|Pano Aqil:Pano Aqil|Rohri:Sukkur,Rohri"),
         r("M-9", "Hyderabad to Karachi", 136, "Hyderabad:Hyderabad|Jamshoro:Jamshoro,Kotri|Loni Kot:Loni Kot|Thana Bula Khan:Thana Bula Khan|Nooriabad:Nooriabad|Kirthar:Kirthar|DHA City:DHA City Karachi|Bahria Town:Bahria Town Karachi|Dumba Goth:Dumba Goth|Malir:Karachi"),
@@ -66,7 +66,7 @@ object Roads { private fun r(id: String, title: String, km: Int, s: String) = Ro
         r("M-15", "Hasan Abdal to Thakot", 180, "Burhan:Hazara junction|Haripur:Haripur|Havelian:Havelian|Abbottabad:Abbottabad|Mansehra:Mansehra|Battagram:Battagram|Thakot"),
         r("M-16", "Swat Motorway", 160, "Karnal Sher Khan:Swat junction|Ismaila:Ismaila|Bakhshali|Katlang:Katlang|Palai:Palai,Dargai|Chakdara:Chakdara,Malakand"),
         r("N-5", "Karachi to Torkham, the GT Road", 1819, "Karachi|Thatta|Hyderabad|Moro|Khairpur|Rohri:Sukkur,Rohri|Sadiqabad|Rahim Yar Khan|Bahawalpur|Multan|Khanewal|Sahiwal|Okara|Lahore|Gujranwala|Gujrat|Jhelum|Rawalpindi|Taxila:Taxila,Wah Cantt|Hasan Abdal|Attock|Nowshera|Peshawar|Torkham"),
-        r("N-15", "Mansehra to Chilas", 240, "Mansehra|Balakot|Kaghan|Naran|Babusar Top|Chilas"),
+        r("N-15", "Mansehra to Chilas, Babusar only in summer", 240, "Mansehra|Balakot|Kaghan|Naran|Babusar Top|Chilas"),
         r("N-25", "Karachi to Chaman", 813, "Karachi|Hub|Bela|Khuzdar|Kalat|Quetta|Chaman"),
         r("N-35", "Karakoram Highway", 1300, "Hasan Abdal|Haripur|Abbottabad|Mansehra|Battagram|Thakot|Besham|Dasu|Chilas|Gilgit|Hunza:Hunza,Karimabad,Aliabad|Passu|Sost|Khunjerab Pass"),
         r("N-45", "Nowshera to Chitral", 309, "Nowshera|Mardan|Malakand|Chakdara|Timergara|Dir|Chitral"),
@@ -80,12 +80,12 @@ object Roads { private fun r(id: String, title: String, km: Int, s: String) = Ro
     /** Where one can change from road to road without a town between. */
     private val joins = listOf("M-1/Islamabad" to "M-2/Islamabad", "M-1/Hakla" to "M-14/Hakla", "M-1/Hazara junction" to "M-15/Burhan", "M-1/Swat junction" to "M-16/Karnal Sher Khan", "M-2/Pindi Bhattian" to "M-4/Pindi Bhattian", "M-2/Faizpur" to "M-3/Lahore junction", "M-2/Kala Shah Kaku" to "M-11/Kala Shah Kaku", "M-3/Darkhana" to "M-4/M-3 junction", "M-4/Sher Shah" to "M-5/Sher Shah")
     fun road(id: String) = all.firstOrNull { it.id == id }
-    val inner = setOf("Hazara junction", "Swat junction", "M-3 junction", "Hakla")
+    val inner = setOf("Hazara junction", "Swat junction", "M-3 junction", "Hakla", "Lahore junction")
     val places by lazy { all.flatMap { x -> x.gates.flatMap { it.serves } }.distinct().filter { it !in inner }.sorted() }
     private class Node(val r: Int, val g: Int)
     private val nodes by lazy { all.flatMapIndexed { i, x -> x.gates.indices.map { Node(i, it) } } }
     private val edges by lazy { val ix = HashMap<Pair<Int, Int>, Int>(); nodes.forEachIndexed { n, x -> ix[x.r to x.g] = n }; val e = Array(nodes.size) { ArrayList<Pair<Int, Double>>() }; fun both(a: Int, b: Int, w: Double) { e[a] += b to w; e[b] += a to w }
-        all.forEachIndexed { i, x -> val w = x.km.toDouble() / (x.gates.size - 1) * (if (x.motor) 1.0 else 1.6); for (g in 1 until x.gates.size) both(ix[i to g - 1]!!, ix[i to g]!!, w) }
+        all.forEachIndexed { i, x -> val w = x.km.toDouble() / (x.gates.size - 1) * (if (x.motor) 1.0 else if (x.id == "N-15") 3.0 else 1.6); for (g in 1 until x.gates.size) both(ix[i to g - 1]!!, ix[i to g]!!, w) }
         fun at(s: String): Int { val (a, b) = s.split("/"); val i = all.indexOfFirst { it.id == a }; return ix[i to all[i].gates.indexOfFirst { it.name == b }]!! }
         joins.forEach { (a, b) -> both(at(a), at(b), 4.0) }
         // Two roads that serve the same town meet through it, more slowly.
