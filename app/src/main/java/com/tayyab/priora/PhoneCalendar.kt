@@ -41,6 +41,6 @@ object PhoneCalendar {
                 }
             }
         }
-        return out.filter { it.end.toLocalDate() >= from && it.start.toLocalDate() <= to }
+        return out.filter { pick == null || it.cal in pick }.filter { it.end.toLocalDate() >= from && it.start.toLocalDate() <= to }
     }
 }

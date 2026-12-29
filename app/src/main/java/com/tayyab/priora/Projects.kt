@@ -38,6 +38,7 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.todo.filter { !it.done
 
 @Composable fun Projects(nav: Nav, pad: PaddingValues) {
     val db = Store.db; var new by remember { mutableStateOf(false) }; if (new) EditProject(null, { new = false }) { nav.go("project", it) }
+    var entry by remember { mutableStateOf<Item?>(null) }; entry?.let { EditItem(it, { entry = null }) }; fun many(n: Int) = if (n == 1) "1 entry" else "$n entries"
     var tpl by remember { mutableStateOf(false) }; if (tpl) PickTemplate({ tpl = false }) { nav.go("project", it) }
     val left = db.todo.count { !it.done && it.parent == null }; val late = db.todo.count { it.late() && it.parent == null }
     @Composable fun line(icon: String, c: Color, name: String, n: Int, on: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = on).heightIn(min = 52.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Ico(icon, 22.dp, c); Txt(name, 16.sp, m = Modifier.weight(1f), max = 1); if (n > 0) Txt("$n", 15.sp, c = pal.mut) }
@@ -53,7 +54,10 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.todo.filter { !it.done
                     if (all.isNotEmpty()) Box(Modifier.padding(top = 7.dp).fillMaxWidth().height(5.dp).background(pal.line, RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxWidth(d / all.size.toFloat()).fillMaxHeight().background(colorOf(p.color), RoundedCornerShape(3.dp))) } }
             } }
             db.projects.filter { it.id !in db.apart }.forEach { p -> row(p) } } }
-        val far = db.projects.filter { it.id in db.apart }; if (far.isNotEmpty()) { item { Head("Index", far.size) }; item { Card { far.forEach { p -> Row(Modifier.fillMaxWidth().clickable { nav.go("project", p.id) }.heightIn(min = 60.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Ico("book-open", 24.dp, colorOf(p.color)); Column(Modifier.weight(1f)) { Txt(p.name, 16.sp, FontWeight.Medium, max = 1); Txt("${plural(db.tasks.count { it.proj == p.id && it.parent == null && !it.hist }, "entry").replace("entrys", "entries")}, only here", 13.sp, c = pal.mut) }; Ico("chevron-right", 18.dp, pal.mut) } } } } }
+val far = db.projects.filter { it.id in db.apart }; val ix = Items.of("index"); item { Head("Index") { IcoBtn("plus", "New index entry") { entry = Items.new("index", "list" to (ix.firstOrNull()?.s("list") ?: "")) } } }
+        item { Card { @Composable fun shelf(c: Color, name: String, sub: String, on: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = on).heightIn(min = 62.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Box(Modifier.size(40.dp).background(c, RoundedCornerShape(11.dp)), Alignment.Center) { Ico("book-open", 21.dp, onColor(c)) }; Column(Modifier.weight(1f)) { Txt(name, 16.sp, FontWeight.Medium, max = 1); Txt(sub, 13.sp, c = pal.mut) }; Ico("chevron-right", 18.dp, pal.mut) }
+            shelf(Color(0xFF12A5A0), "Index", if (ix.isEmpty()) "Empty. Tap + to add" else many(ix.size)) { nav.go("index") }
+            far.forEach { p -> shelf(colorOf(p.color), p.name, many(db.tasks.count { it.proj == p.id && it.parent == null && !it.hist })) { nav.go("project", p.id) } } } }
         item { Btn2("Start from a template", Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).background(pal.card, RoundedCornerShape(14.dp)), "copy") { tpl = true } }
         if (db.filters.isNotEmpty()) { item { Head("Filters") }; item { Card { db.filters.forEach { x -> line("search", pal.mut, x.name, 0) { nav.go("filter", x.name) } } } } }
         val labels = db.todo.filter { !it.done }.flatMap { it.labels }.groupingBy { it }.eachCount().toSortedMap()
@@ -85,7 +89,7 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.todo.filter { !it.done
             when (id) {
                 "upcoming", "schedule" -> l.sortedWith(smart).groupBy { if (it.late()) LocalDate.MIN else it.on() ?: LocalDate.MAX }.forEach { (d, x) -> item("h$d") { Head(if (d == LocalDate.MIN) "Overdue" else if (d == LocalDate.MAX) "No date" else dayName(d) + if (dayName(d).any(Char::isDigit)) "" else ", ${fmt(d, "d MMM")}", x.size) }; tasks("u", x, nav, d == LocalDate.MIN) }
                 "done" -> l.take(300).groupBy { dayOf(it.doneAt) }.forEach { (d, x) -> item("h$d") { Head(dayName(d), x.size) }; tasks("c", x, nav, false) }
-                else -> tasks("s", l.sortedWith(sorter(sort)), nav, showProject = id != "inbox")
+                else -> if (id == "all" && sort == "Smart") byDay("s", l, nav) else { cap(true); tasks("s", l.sortedWith(sorter(sort)), nav, showProject = id != "inbox"); cap(false) }
             }
         }
     }
@@ -113,7 +117,7 @@ fun smartTasks(id: String): List<Task> { val o = Store.db.todo.filter { !it.done
             item { Btn2("New section", icon = "plus") { sec = true } }
         } else LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
             if (all.isEmpty() && secs.isEmpty()) item { Empty("No tasks yet", "Tap + to add the first task of this project.") }
-            tasks("n", open.filter { t -> t.sec == null || secs.none { it.id == t.sec } }, nav, showProject = false)
+            val loose = open.filter { t -> t.sec == null || secs.none { it.id == t.sec } }; if (p.sort == "Smart" && secs.isEmpty()) byDay("n", loose, nav, false) else if (loose.isNotEmpty()) { cap(true); tasks("n", loose, nav, showProject = false); cap(false) }
             secs.forEach { s -> val l = open.filter { it.sec == s.id }; item("s" + s.id) { Head(s.name, l.size) { IcoBtn("plus", "Add a task to ${s.name}") { nav.add(proj = id, sec = s.id) } } }; tasks(s.id, l, nav, showProject = false) }
             if (done.isNotEmpty()) { item("dh") { Head("Completed", done.size) { Lnk(if (showDone) "Hide" else "Show") { showDone = !showDone } } }; if (showDone) tasks("d", done, nav, false, false) }
         }

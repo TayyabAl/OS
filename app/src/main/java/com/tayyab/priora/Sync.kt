@@ -142,6 +142,7 @@ object Sync {
                 name = o.optString("name"), color = o.optString("color", "charcoal"), order = o.optLong("child_order"),
                 board = old?.board ?: (o.optString("view_style") == "board"), sample = false)
         }
+        val put = rp.filter { it.optBoolean("is_archived") }.associate { it.getString("id") to it.optString("name") }
         val sections = LinkedHashMap<String, Section>()
         db.sections.forEach { s -> id(s.id)!!.let { sections[it] = s.copy(id = it, proj = id(s.proj)!!) } }
         rs.filter { it.getString("id") !in waiting }.forEach { o ->
@@ -152,7 +153,9 @@ object Sync {
         db.tasks.forEach { t -> id(t.id)!!.let { tasks[it] = t.copy(id = it, proj = id(t.proj), sec = id(t.sec), parent = id(t.parent)) } }
         ri.filter { it.getString("id") !in waiting }.forEach { o ->
             val i = o.getString("id")
-            if (o.optBoolean("is_deleted")) tasks.remove(i) else tasks[i] = task(o, tasks[i], inbox)
+            val home = o.s("project_id")
+            // A task of a project that is archived, or that Todoist does not name, has no place here.
+            if (o.optBoolean("is_deleted") || home != null && home != inbox && inbox != null && home !in projects && home !in put) tasks.remove(i) else tasks[i] = task(o, tasks[i], inbox)
         }
         if (full) {
             // A full answer lists every open task, so an open one missing from it was removed elsewhere.
@@ -161,14 +164,22 @@ object Sync {
             val pj = rp.map { it.getString("id") }.toSet()
             projects.keys.removeAll { it !in pj && it !in new && it !in waiting && it !in refusedAdds }
         }
+        val shelf = tasks.values.filter { it.proj in put && !it.done && !it.hist && it.parent == null && isIndex(put[it.proj].orEmpty()) }.map { entry(it, put[it.proj].orEmpty()) }
+        tasks.values.removeAll { it.proj in put && !it.done }
         val known = projects.keys
-        return Applied(db.copy(memos = if (map.length() == 0) db.memos else db.memos.map { if (it.task.isEmpty()) it else it.copy(task = id(it.task)!!) }, 
+        return Applied(db.copy(more = if (shelf.isEmpty()) db.more else db.more.copy(items = db.more.items + shelf.filter { x -> db.more.items.none { it.id == x.id } }), memos = if (map.length() == 0) db.memos else db.memos.map { if (it.task.isEmpty()) it else it.copy(task = id(it.task)!!) }, 
             tasks = tasks.values.map { if (it.proj != null && it.proj !in known) it.copy(proj = null, sec = null) else it },
             projects = projects.values.sortedBy { it.order }, sections = sections.values.filter { it.proj in known }.sortedBy { it.order },
             inbox = inbox, syncToken = r.optString("sync_token", db.syncToken).ifEmpty { db.syncToken }, queue = queue, lastSync = System.currentTimeMillis()
         ), problems)
     }
 
+    fun isIndex(s: String) = s.contains(Regex("\\bindex\\b", RegexOption.IGNORE_CASE))
+    /** A task of an index as an entry of the Index. */
+    fun entry(t: Task, list: String) = Item("ix" + t.id, "index", mapOf("t" to t.t.trimStart('*', ' '), "list" to list.replace(Regex("\\s*\\bindex\\b\\s*", RegexOption.IGNORE_CASE), " ").trim(), "note" to t.note).filterValues { it.isNotEmpty() }, at = t.at)
+    /** Once: entries of an archived index that an older version left in the Inbox go to the Index. Todoist writes them "* 01. Name". */
+    fun tidyInbox(db: Db): Db { if (db.more.items.any { it.id == "index/moved" }) return db; val l = db.tasks.filter { it.proj == null && it.parent == null && !it.done && !it.hist && it.due == null && it.kind == "task" && it.t.matches(Regex("\\*\\s+\\d+[.)].*", RegexOption.DOT_MATCHES_ALL)) }; val ids = l.map { it.id }.toSet()
+        return db.copy(tasks = db.tasks.filter { it.id !in ids }, more = db.more.copy(items = db.more.items + l.map { entry(it, "Wazaif") }.filter { x -> db.more.items.none { it.id == x.id } } + Item("index/moved", "mark"))) }
     private fun plain(s: String) = s.trim().lowercase().replace(Regex("\\s+"), " ")
     /** Two entries that say the same: same words, day, time, project and kind. */
     fun same(t: Task) = listOf(plain(t.t), t.due, t.time, t.parent, t.proj, t.kind)

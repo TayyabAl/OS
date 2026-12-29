@@ -56,7 +56,7 @@ object Store {
 
     fun open(c: Context) {
         app = c.applicationContext
-        try { if (file.baseFile.exists()) db = dbOf(JSONObject(file.readFully().decodeToString())) } catch (e: Exception) {
+        try { if (file.baseFile.exists()) db = Sync.tidyInbox(dbOf(JSONObject(file.readFully().decodeToString()))) } catch (e: Exception) {
             // Never overwrite a file that could not be read: keep it beside the new one.
             Log.e("Priora", "Saved tasks could not be read", e); runCatching { file.baseFile.copyTo(File(app.filesDir, "priora-unread.json"), true) }
         }

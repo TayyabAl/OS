@@ -53,7 +53,7 @@ import java.time.LocalDate
         row("Daily goal", "Tasks you want to finish each day") { Row(verticalAlignment = Alignment.CenterVertically) { Lnk("−") { Store.edit { it.copy(goal = maxOf(1, it.goal - 1)) } }; Txt("${db.goal}", 17.sp, FontWeight.SemiBold); Lnk("+") { Store.edit { it.copy(goal = minOf(50, it.goal + 1)) } } } }
         row("Completed tasks", null, { nav.go("list", "done") }) { Ico("chevron-right", 18.dp, pal.mut) }
         row("Theme", db.theme + if (db.mode == "Auto") "" else ", ${db.mode.lowercase()}", { nav.go("themes") }) { Ico("chevron-right", 18.dp, pal.mut) }
-        row("What My Day shows", MyDay.off().size.let { if (it == 0) "Everything" else "$it parts are off" }, { mine = true }) { Ico("chevron-right", 18.dp, pal.mut) }
+        row("What My Day shows", (MyDay.Views.first { it.first == MyDay.view }.second) + ", by ${MyDay.sort.lowercase()}, " + (if (MyDay.flat) "as a list" else "as cards"), { mine = true }) { Ico("chevron-right", 18.dp, pal.mut) }
         Rule(Modifier.padding(top = 8.dp)); Head("Reminders")
         if (!ok) row("Notifications are off", "Reminders can't ring until you allow them") { Btn2("Allow", on = notify) }
         row("Task reminders", "Ring at the time of a task") { sw(db.reminders) { v -> Store.edit { it.copy(reminders = v) }; if (v) notify() } }
@@ -65,7 +65,7 @@ import java.time.LocalDate
         row("Phone calendar", "Show Google and other calendars here") { sw(db.phoneCal && PhoneCalendar.allowed(c)) { v -> if (v) cal.launch(Manifest.permission.READ_CALENDAR) else Store.edit { it.copy(phoneCal = false) } } }
         if (db.phoneCal && PhoneCalendar.allowed(c)) row("Calendars to show", db.cals?.let { "${it.size} chosen" } ?: "All accounts", { cals = true }) { Ico("chevron-right", 18.dp, pal.mut) }
         Rule(Modifier.padding(top = 8.dp)); Head("Your name"); Field(name, { v -> name = v; Store.edit { it.copy(name = v.trim()) } }, "Name", Modifier.padding(horizontal = 20.dp))
-        Txt("TAYNUM 3.3. Prepared by Tayyab Shoukat. Works with Todoist but is not made by Todoist or Anthropic.", 13.sp, c = pal.mut, m = Modifier.padding(20.dp)); Spacer(Modifier.height(pad.calculateBottomPadding()))
+        Txt("TAYNUM 3.3.1. Prepared by Tayyab Shoukat. Works with Todoist but is not made by Todoist or Anthropic.", 13.sp, c = pal.mut, m = Modifier.padding(20.dp)); Spacer(Modifier.height(pad.calculateBottomPadding()))
     }
 }
 
