@@ -86,16 +86,18 @@ val far = db.projects.filter { it.id in db.apart }; val ix = Items.of("index"); 
         Top(s.name, nav) { if (id !in listOf("done", "upcoming", "schedule")) Menu("arrow-up-down", "Sort", listOf("Smart", "Priority", "Name", "Newest").map { it to { sort = it } }) }
         LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
             if (l.isEmpty()) item { Empty(if (id == "inbox") "Inbox is clear" else if (id == "done") "Nothing completed yet" else "Nothing here", when (id) { "inbox" -> "Tasks without a project wait here."; "schedule" -> "Tap + and choose Event or Appointment."; "important" -> "Tasks with priority 1 show up here."; "done" -> "Tasks you finish are kept here."; else -> "Tap + to add a task." }) }
+            if (l.isNotEmpty()) cap(true)
             when (id) {
-                "upcoming", "schedule" -> l.sortedWith(smart).groupBy { if (it.late()) LocalDate.MIN else it.on() ?: LocalDate.MAX }.forEach { (d, x) -> item("h$d") { Head(if (d == LocalDate.MIN) "Overdue" else if (d == LocalDate.MAX) "No date" else dayName(d) + if (dayName(d).any(Char::isDigit)) "" else ", ${fmt(d, "d MMM")}", x.size) }; tasks("u", x, nav, d == LocalDate.MIN) }
-                "done" -> l.take(300).groupBy { dayOf(it.doneAt) }.forEach { (d, x) -> item("h$d") { Head(dayName(d), x.size) }; tasks("c", x, nav, false) }
-                else -> if (id == "all" && sort == "Smart") byDay("s", l, nav) else { cap(true); tasks("s", l.sortedWith(sorter(sort)), nav, showProject = id != "inbox"); cap(false) }
+                "upcoming", "schedule" -> l.sortedWith(smart).groupBy { if (it.late()) LocalDate.MIN else it.on() ?: LocalDate.MAX }.forEach { (d, x) -> item("h$d") { ListHead(if (d == LocalDate.MIN) "Overdue" else if (d == LocalDate.MAX) "No date" else dayName(d) + if (dayName(d).any(Char::isDigit)) "" else ", ${fmt(d, "d MMM")}", x.size) }; tasks("u", x, nav, d == LocalDate.MIN) }
+                "done" -> l.take(300).groupBy { dayOf(it.doneAt) }.forEach { (d, x) -> item("h$d") { ListHead(dayName(d), x.size) }; tasks("c", x, nav, false) }
+                else -> if (id == "all" && sort == "Smart") byDay("s", l, nav) else tasks("s", l.sortedWith(sorter(sort)), nav, showProject = id != "inbox")
             }
+            if (l.isNotEmpty()) cap(false)
         }
     }
 }
 
-@Composable fun LabelList(l: String, nav: Nav, pad: PaddingValues) = Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) { Top("@$l", nav); LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { tasks("l", Store.db.todo.filter { !it.done && l in it.labels }.sortedWith(smart), nav) } }
+@Composable fun LabelList(l: String, nav: Nav, pad: PaddingValues) = Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) { Top("@$l", nav); LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { cap(true); tasks("l", Store.db.todo.filter { !it.done && l in it.labels }.sortedWith(smart), nav); cap(false) } }
 
 @Composable fun ProjectView(id: String, nav: Nav, pad: PaddingValues) {
     val p = Store.project(id); if (p == null) { LaunchedEffect(id) { nav.back() }; return }
@@ -117,9 +119,11 @@ val far = db.projects.filter { it.id in db.apart }; val ix = Items.of("index"); 
             item { Btn2("New section", icon = "plus") { sec = true } }
         } else LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
             if (all.isEmpty() && secs.isEmpty()) item { Empty("No tasks yet", "Tap + to add the first task of this project.") }
-            val loose = open.filter { t -> t.sec == null || secs.none { it.id == t.sec } }; if (p.sort == "Smart" && secs.isEmpty()) byDay("n", loose, nav, false) else if (loose.isNotEmpty()) { cap(true); tasks("n", loose, nav, showProject = false); cap(false) }
-            secs.forEach { s -> val l = open.filter { it.sec == s.id }; item("s" + s.id) { Head(s.name, l.size) { IcoBtn("plus", "Add a task to ${s.name}") { nav.add(proj = id, sec = s.id) } } }; tasks(s.id, l, nav, showProject = false) }
-            if (done.isNotEmpty()) { item("dh") { Head("Completed", done.size) { Lnk(if (showDone) "Hide" else "Show") { showDone = !showDone } } }; if (showDone) tasks("d", done, nav, false, false) }
+            if (all.isNotEmpty() || secs.isNotEmpty()) cap(true)
+            val loose = open.filter { t -> t.sec == null || secs.none { it.id == t.sec } }; if (p.sort == "Smart" && secs.isEmpty()) byDay("n", loose, nav, false) else tasks("n", loose, nav, showProject = false)
+            secs.forEach { s -> val l = open.filter { it.sec == s.id }; item("s" + s.id) { ListHead(s.name, l.size) { IcoBtn("plus", "Add a task to ${s.name}") { nav.add(proj = id, sec = s.id) } } }; tasks(s.id, l, nav, showProject = false) }
+            if (done.isNotEmpty()) { item("dh") { ListHead("Completed", done.size, pal.mut) { Lnk(if (showDone) "Hide" else "Show") { showDone = !showDone } } }; if (showDone) tasks("d", done, nav, false, false) }
+            if (all.isNotEmpty() || secs.isNotEmpty()) cap(false)
         }
     }
 }
@@ -136,6 +140,6 @@ val far = db.projects.filter { it.id in db.apart }; val ix = Items.of("index"); 
             for (s in listOf("Overdue", "Next 7 days", "Events", "No date", "Done")) Chip(s, w == s) { w = if (w == s) null else s }
             for (n in 1..3) Chip("Priority $n", p == n, "flag", if (p == n) null else Prio[n - 1]) { p = if (p == n) null else n }
             Store.db.projects.forEach { x -> Chip(x.name, proj == x.id) { proj = if (proj == x.id) null else x.id } } }
-        LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { if (any && l.isEmpty()) item { Empty("No task matches", "Try fewer words, or turn off a filter.") }; if (any && l.isNotEmpty()) item { Row(Modifier.padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) { Txt(plural(l.size, "task"), 14.sp, c = pal.mut, m = Modifier.weight(1f)); if (start != null) Lnk("Delete filter", c = pal.mut) { nav.back(); Store.edit { d -> d.copy(filters = d.filters.filter { it.name != start.name }) } }; Lnk("Save filter") { keep = true } } }; tasks("q", l, nav) }
+        LazyColumn(contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) { if (any && l.isEmpty()) item { Empty("No task matches", "Try fewer words, or turn off a filter.") }; if (any && l.isNotEmpty()) item { Row(Modifier.padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) { Txt(plural(l.size, "task"), 14.sp, c = pal.mut, m = Modifier.weight(1f)); if (start != null) Lnk("Delete filter", c = pal.mut) { nav.back(); Store.edit { d -> d.copy(filters = d.filters.filter { it.name != start.name }) } }; Lnk("Save filter") { keep = true } } }; if (l.isNotEmpty()) { cap(true); tasks("q", l, nav); cap(false) } }
     }
 }
