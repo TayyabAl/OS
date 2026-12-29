@@ -48,7 +48,7 @@ data class Place(val name: String, val id: String = "")
 class Nav {
     val stack = mutableStateListOf(Place("home")); var day: LocalDate by mutableStateOf(LocalDate.now()); var calMode by mutableStateOf("List"); var focusTab by mutableStateOf("Focus"); var notesTab by mutableStateOf("Notes"); var book by mutableStateOf(""); var draft by mutableStateOf<Draft?>(null)
     /** The long page behind More stays where it was until its tab is pressed again. */
-    var moreAt = 0
+    var moreAt = 0; var moreTab by mutableStateOf("All")
     /** A shared text with a link to a video in it. */
     var video by mutableStateOf<String?>(null)
     /** A shared text about a meeting or a client. */
