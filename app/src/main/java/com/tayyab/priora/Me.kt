@@ -37,6 +37,7 @@ import java.time.LocalDate
     val done = db.todo.filter { it.done && it.parent == null }.groupingBy { dayOf(it.doneAt) }.eachCount()
     var streak = 0; run { var d = if ((done[now] ?: 0) >= db.goal) now else now.minusDays(1); while ((done[d] ?: 0) >= db.goal) { streak++; d = d.minusDays(1) } }
     val cal = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) Store.edit { it.copy(phoneCal = true) } else runCatching { c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${c.packageName}"))) } }
+    var mine by remember { mutableStateOf(false) }; if (mine) MyDaySheet { mine = false }
     var cals by remember { mutableStateOf(false) }; if (cals) PickCals { cals = false }
     val notify = rememberNotify(); val ok = remember(resumes) { Alarms.allowed(c) }
     Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).verticalScroll(rememberScrollState()).imePadding()) {
@@ -52,6 +53,7 @@ import java.time.LocalDate
         row("Daily goal", "Tasks you want to finish each day") { Row(verticalAlignment = Alignment.CenterVertically) { Lnk("−") { Store.edit { it.copy(goal = maxOf(1, it.goal - 1)) } }; Txt("${db.goal}", 17.sp, FontWeight.SemiBold); Lnk("+") { Store.edit { it.copy(goal = minOf(50, it.goal + 1)) } } } }
         row("Completed tasks", null, { nav.go("list", "done") }) { Ico("chevron-right", 18.dp, pal.mut) }
         row("Theme", db.theme + if (db.mode == "Auto") "" else ", ${db.mode.lowercase()}", { nav.go("themes") }) { Ico("chevron-right", 18.dp, pal.mut) }
+        row("What My Day shows", MyDay.off().size.let { if (it == 0) "Everything" else "$it parts are off" }, { mine = true }) { Ico("chevron-right", 18.dp, pal.mut) }
         Rule(Modifier.padding(top = 8.dp)); Head("Reminders")
         if (!ok) row("Notifications are off", "Reminders can't ring until you allow them") { Btn2("Allow", on = notify) }
         row("Task reminders", "Ring at the time of a task") { sw(db.reminders) { v -> Store.edit { it.copy(reminders = v) }; if (v) notify() } }
