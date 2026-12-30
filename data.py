@@ -10,6 +10,7 @@ items=[dict(id='myday',kind='myday',v=dict(off='twice|morning'))]
 # tasks at the same minute as the events, some without a priority, as on the phone that closed
 h=D.strftime('%H:00')
 for i in range(4): T.insert(0,dict(id=f'z{i}',t='Same minute '+str(i),p=4 if i<3 else 2,proj='w',due=day(0),time=h,order=i+1))
+T.insert(0,dict(id='tw',t='13. Twin task · Start 27 Dec',note='365 din',p=2,proj='w',due=day(0),time=h,rep='every day at '+h+' ending 26 Dec 2027'))
 T.insert(0,dict(id='z9',t='No time',p=4,due=day(0),order=9))
 few=kind in('few','done','cal','picked','cards')
 if few: T=T[:13]
