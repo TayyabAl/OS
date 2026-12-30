@@ -13,7 +13,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: git fetch -q origin "$(cat which)" && git show FETCH_HEAD:Taynum.apk > new.apk
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: ${{ matrix.api }}, arch: x86_64, target: google_apis, profile: pixel_6, script: bash run.sh }
+        with: { api-level: "${{ matrix.api }}", arch: x86_64, target: google_apis, profile: pixel_6, script: bash run.sh }
       - if: always()
         run: |
           cd shots && git init -q -b hunt-shots-${{ matrix.api }} && git add -A && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm shots && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" hunt-shots-${{ matrix.api }}
