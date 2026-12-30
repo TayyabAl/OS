@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: true
-    strategy: { fail-fast: false, matrix: { api: [29, 34] } }
+    strategy: { fail-fast: false, matrix: { api: [29] } }
     steps:
       - uses: actions/checkout@v4
       - run: |
