@@ -67,7 +67,7 @@ import java.time.LocalDate
             Box(Modifier.size(44.dp).clip(CircleShape).clickable { Store.change(t.id) { it.copy(p = if (on) 4 else 1) } }, Alignment.Center) { Icon(Ic[if (on) "star-on" else "star"], if (on) "Not important: ${t.t}" else "Important: ${t.t}", Modifier.size(21.dp), if (on) Gold else pal.mut) } }
     }
 
-fun LazyListScope.tasks(key: String, l: List<Task>, nav: Nav, showDate: Boolean = true, showProject: Boolean = true) = items(l, { key + it.id }) { t -> Column(Modifier.animateItem()) { Row_(t, nav, showDate, showProject) } }
+fun LazyListScope.tasks(key: String, l: List<Task>, nav: Nav, showDate: Boolean = true, showProject: Boolean = true) = items(l.distinctBy { it.id }, { key + it.id }) { t -> Column(Modifier.animateItem()) { Row_(t, nav, showDate, showProject) } }
 /** The rounded top and bottom of a plain list. With cards there is none. */
 fun LazyListScope.cap(top: Boolean) { if (MyDay.flat) item("cap$top") { if (LocalCard.current) Box(Modifier.padding(top = if (top) 8.dp else 0.dp, bottom = if (top) 0.dp else 12.dp).fillMaxWidth().height(12.dp).background(pal.card, if (top) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))) } }
 /** A heading within a plain list, or a card of its own. */

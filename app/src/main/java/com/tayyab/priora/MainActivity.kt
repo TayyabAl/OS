@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
             val top = if (first || wall && pale(pal.onWall)) Color.Black else if (wall) Color.White else under(nav.here.name); val low = if (first || wall && nav.here.name == "desk" && pale(pal.onWall)) Color.Black else under(nav.here.name)
             fun bar(c: Color) = if (pale(c)) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
             LaunchedEffect(top, low) { enableEdgeToEdge(bar(top), bar(low)) }
-            Surface(Modifier.fillMaxSize(), color = pal.bg) { if (!Store.db.welcomed) Welcome() else if (Lock.shut) LockScreen() else Main(nav) } } }
+            Surface(Modifier.fillMaxSize(), color = pal.bg) { if (!Store.db.welcomed) Welcome() else if (Lock.shut) LockScreen() else if (Guard.stop) SafeScreen(nav) else { LaunchedEffect(Unit) { delay(12_000); Guard.fine() }; Main(nav) } } } }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); take(i) }
     override fun onResume() { super.onResume(); Lock.back(); if (Lock.on) window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); resumes++; Focus.check(); Store.sync(); Here.read(this); Auto.plan(this); if (Here.keep) HereService.start(this) }

@@ -19,12 +19,13 @@ import java.time.LocalTime
 
 @Composable fun Home(nav: Nav, pad: PaddingValues) {
     val db = Store.db; val now = LocalDate.now(); val key = now.toString(); val view = MyDay.view; val sort = MyDay.sort
-    val top = db.todo.filter { !it.hist && (it.parent == null || Store.task(it.parent) == null || it.due != null) }
+    val top = db.todo.filter { !it.hist && (it.parent == null || Store.task(it.parent) == null || it.due != null) }.distinctBy { it.id }
     val open = top.filter { !it.done }
     val late = if (view == "Calendar" || !MyDay.on("late")) emptyList() else open.filter { it.late(now) }.sortedWith(smart)
     val today = open.filter { !it.late(now) && (it.on(now) == now || it.day == key) }
     val done = db.todo.filter { it.done && it.parent == null && dayOf(it.doneAt) == now }.sortedByDescending { it.doneAt }
-    val events = rememberEvents(now, now); val seen = events.filter { Seen.has(it) }; val left = events - seen.toSet()
+    // The same event can stand in two calendars. It is shown once.
+    val events = rememberEvents(now, now).distinctBy { Seen.key(it) }; val seen = events.filter { Seen.has(it) }; val left = events - seen.toSet()
     val parts = remember(today, left, view, sort, db.projects) { MyDay.parts(today, left, view, sort, db.projects.associate { it.id to it.name }, now) }; val doneT = if (view == "Calendar") done.filter { it.meets } else done; val doneE = if (view == "Tasks") emptyList() else seen
     var choose by remember { mutableStateOf(false) }; if (choose) MyDaySort { choose = false }
 

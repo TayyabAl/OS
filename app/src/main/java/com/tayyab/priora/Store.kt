@@ -33,7 +33,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class App : Application() {
-    override fun onCreate() { super.onCreate(); Store.open(this) }
+    override fun onCreate() { super.onCreate(); Guard.watch(this); Store.open(this) }
 }
 
 /** All the app's data. Every change goes through [edit], which saves, re-plans the reminders and syncs. */
@@ -56,13 +56,14 @@ object Store {
 
     fun open(c: Context) {
         app = c.applicationContext
-        try { if (file.baseFile.exists()) db = Sync.tidyInbox(dbOf(JSONObject(file.readFully().decodeToString()))) } catch (e: Exception) {
+        try { if (file.baseFile.exists()) { db = dbOf(JSONObject(file.readFully().decodeToString())); runCatching { Sync.tidyInbox(db) }.onSuccess { db = it } } } catch (e: Exception) {
             // Never overwrite a file that could not be read: keep it beside the new one.
             Log.e("Priora", "Saved tasks could not be read", e); runCatching { file.baseFile.copyTo(File(app.filesDir, "priora-unread.json"), true) }
         }
         Lock.open(); token = runCatching { prefs.getString("token", null)?.let(::unlock) }.getOrNull()
         db.memos.filter { it.trash > 0 && it.trash < System.currentTimeMillis() - 30 * 86_400_000L }.let { old -> if (old.isNotEmpty()) edit { d -> d.copy(memos = d.memos - old.toSet()) } }
-        daily(); disk.execute { runCatching { Att.tidy() } }; Alarms.channel(app); Alarms.plan(); if (connected) background(true)
+        // None of these may keep the app from opening.
+        listOf({ daily() }, { disk.execute { runCatching { Att.tidy() } } }, { Alarms.channel(app) }, { Alarms.plan() }, { if (connected) background(true) }).forEach { x -> runCatching { x() }.onFailure { Log.w("Priora", "At the start", it) } }
     }
 
     /** One copy a day is kept on the phone, the last seven of them, in case something is deleted by mistake. */
