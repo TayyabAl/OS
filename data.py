@@ -7,6 +7,10 @@ for i in range(1,15): T.append(dict(id=f'w{i}',t=f'07. Evening – {i} baar (Din
 for i,t in enumerate(['06:45','15:00','16:45','20:00','20:45','21:00','21:30']): T.append(dict(id=f'r{i}',t=f'{i+2:02d}. Daily {i} · Start 27 Dec',p=2,proj='w',due=day(0),time=t,rep='every day')); T.append(dict(id=f'h-{i}',t=f'{i+2:02d}. Daily {i} · Start 27 Dec',p=2,proj='w',due=day(0),time=t,done=True,doneAt=now*1000,hist=True))
 T+= [dict(id='m1',t='Milk',labels=['grocery'],p=4),dict(id='m2',t='Bread',labels=['grocery'],p=4)]
 items=[dict(id='myday',kind='myday',v=dict(off='twice|morning'))]
+# tasks at the same minute as the events, some without a priority, as on the phone that closed
+h=D.strftime('%H:00')
+for i in range(4): T.insert(0,dict(id=f'z{i}',t='Same minute '+str(i),p=4 if i<3 else 2,proj='w',due=day(0),time=h,order=i+1))
+T.insert(0,dict(id='z9',t='No time',p=4,due=day(0),order=9))
 few=kind in('few','done','cal','picked','cards')
 if few: T=T[:13]
 if kind=='done': items[0]['v']['view']='Completed'
