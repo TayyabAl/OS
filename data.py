@@ -15,5 +15,6 @@ if kind=='cards': items[0]['v']['look']='Cards'
 if kind=='ticked' or few:
     s=(D.replace(minute=0,second=0,microsecond=0)); k=[f'Same event~{s:%Y-%m-%dT%H:%M}','Whole day~'+s.strftime('%Y-%m-%dT00:00')]; items.append(dict(id='events',kind='events',v=dict(list='\n'.join(k))))
 o=dict(priora=1,tasks=T,projects=[dict(id='w',name='Wazaif',color='green',order=1),dict(id='p',name='Personal',color='red',order=2)],sections=[],name='Tayyab',welcomed=True,reminders=True,phoneCal=kind!='plain',more=dict(items=items),inbox='in',syncToken='abc')
+if kind=='up': o['cals']=['901']; T[0:0]=[]
 if kind=='picked': o['cals']=['901','902']
 json.dump(o,open('priora.json','w'))
