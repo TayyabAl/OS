@@ -67,7 +67,7 @@ object Aims {
     class State(val i: Item, val db: Db, val now: LocalDate) {
         private val link = i.s("link")
         private val plan: Year.Plan? = if (link.startsWith("t:")) db.tasks.firstOrNull { "t:${it.id}" == link }?.let { Year.task(it, db, now) } else if (link.startsWith("h:")) db.habits.firstOrNull { "h:${it.id}" == link }?.let { Year.habit(it, db, now) } else null
-        val a = from(i); val b = by(i); val days = ChronoUnit.DAYS.between(a, b).toInt() + 1
+        val b = by(i); val a = maxOf(from(i), plan?.start ?: from(i)).let { if (it > b) from(i) else it }; val days = ChronoUnit.DAYS.between(a, b).toInt() + 1
         private val st = steps(i)
         private val tasks = if (link.startsWith("p:")) db.tasks.filter { it.proj == link.drop(2) && it.parent == null && !it.sample } else emptyList()
         /** What was reached up to the end of day [d]. */
@@ -92,7 +92,7 @@ object Aims {
         fun amount(d: Double) = Calc.num(if (d >= 10) Math.ceil(d - 1e-9) else Math.ceil(d * 10 - 1e-9) / 10, 1) + i.s("unit").let { if (it.isEmpty()) "" else " $it" }
     }
     /** "3" or, when it is less than one, how often one is needed. */
-    fun pace(d: Double, day: Boolean = false): String = if (d <= 0) "0" else if (d >= 1) Calc.num(Math.ceil(d - 1e-9), 0) else if (day) "1 in ${Math.round(1 / d)} days" else "1"
+    fun pace(d: Double, day: Boolean = false): String = if (d <= 0) "0" else if (d >= 1) Calc.num(Math.ceil(d - 1e-9), 0) else if (day) Math.round(1 / d).let { if (it <= 7) "1 in $it days" else if (it <= 14) "1 a week" else if (it <= 45) "1 a month" else "None today" } else "1"
     fun all(db: Db) = db.more.items.filter { it.kind == "aim" }
     fun states(db: Db, now: LocalDate) = all(db).map { State(it, db, now) }
 
@@ -138,7 +138,7 @@ object Aims {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(42.dp).background(c.copy(alpha = .17f), RoundedCornerShape(12.dp)), Alignment.Center) { Ico(Aims.icon(s.i), 22.dp, c) }
                     Column(Modifier.weight(1f)) { Txt(s.i.s("name"), 17.sp, FontWeight.SemiBold, max = 2, lh = 22.sp); Txt(s.say, 14.sp, FontWeight.Medium, if (s.late) Prio[0] else if (s.target <= 0) pal.mut else pal.ac) }
                     if (s.target > 0) Txt("${(s.part * 100).toInt()}%", 19.sp, FontWeight.SemiBold) }
-                if (s.target > 0) { Spacer(Modifier.height(12.dp)); AimBar(s.part, c, (s.want / s.target).toFloat()); Txt("${s.amount(s.value)} of ${s.amount(s.target)}", 14.sp, c = pal.mut, m = Modifier.padding(top = 6.dp)); if (s.live && !s.reached) Needs(s) } } }
+                if (s.target > 0) { Spacer(Modifier.height(12.dp)); AimBar(s.part, c, (s.want / s.target).toFloat()); Txt("${Calc.num(s.value, 1)} of ${s.amount(s.target)}", 14.sp, c = pal.mut, m = Modifier.padding(top = 6.dp)); if (s.live && !s.reached) Needs(s) } } }
         if (l.isNotEmpty()) item("week") { Card { Line2("Weekly review", "Five minutes on Sunday: what moved, what is stuck", icon = "calendar-check") { nav.go("week") } } }
         if (l.size > 7) item("many") { Card { Txt("You have ${l.size} goals. Fewer goals are reached more often: which can wait until next year?", 15.sp, c = pal.mut, m = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), lh = 21.sp) } }
     }
@@ -161,7 +161,7 @@ object Aims {
     if (note) Sheet("Notes for this goal", { note = false }) { if (memos.isEmpty()) Txt("You have no notes yet.", 15.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp)); memos.sortedByDescending { it.at }.take(60).forEach { m -> Option(m.title.ifBlank { Rich.line(m.body).take(60) }, m.id in mine, "notebook-pen") { Items.change(id) { o -> val l = o.l("notes"); o.put("notes", (if (m.id in l) l - m.id else l + m.id).joinToString("|")) } } }; Btn("Done", Modifier.fillMaxWidth().padding(20.dp)) { note = false } }
     Shell(i.s("name"), listOf(i.s("area"), "until ${fmt(s.b, "d MMM yyyy")}").filter { it.isNotEmpty() }.joinToString(", "), nav, pad, { IcoBtn("pencil", "Change the goal", pal.onWall) { edit = true } }) {
         item("top") { Card { Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Txt(if (s.target > 0) "${s.amount(s.value)} of ${s.amount(s.target)}" else "No measure yet", 22.sp, FontWeight.SemiBold, lh = 28.sp); Txt(s.say, 15.sp, FontWeight.Medium, if (s.late) Prio[0] else pal.ac) }; if (s.target > 0) Dial(s.part, 74.dp, c, n = 30) { Txt("${(s.part * 100).toInt()}%", 16.sp, FontWeight.SemiBold) } }
+            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Txt(if (s.target > 0) "${Calc.num(s.value, 1)} of ${s.amount(s.target)}" else "No measure yet", 22.sp, FontWeight.SemiBold, lh = 28.sp); Txt(s.say, 15.sp, FontWeight.Medium, if (s.late) Prio[0] else pal.ac) }; if (s.target > 0) Dial(s.part, 74.dp, c, n = 30) { Txt("${(s.part * 100).toInt()}%", 16.sp, FontWeight.SemiBold) } }
             if (s.target > 0) { Spacer(Modifier.height(12.dp)); AimBar(s.part, c, (s.want / s.target).toFloat()); if (s.now >= s.a && !s.reached) Txt("The line shows where you should be today.", 13.sp, c = pal.mut, m = Modifier.padding(top = 6.dp)) }
             if (s.live && !s.reached) Needs(s)
             val self = i.s("link").isEmpty() && (i.n("target") > 0 || Aims.steps(i).isEmpty())

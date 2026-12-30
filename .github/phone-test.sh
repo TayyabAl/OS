@@ -70,11 +70,11 @@ up; for n in Strategy Horizon Valley Study Grove Summit; do dump; if ! grep -q "
 adb shell cmd uimode night yes; sleep 2; tap "Home"; shot 28-dark; adb shell cmd uimode night no; sleep 2
 tap "You and settings"; tap "Theme"; tap "Emerald theme"; tap "More"; up; tap "Claude"; see "API token"; shot 29-claude; back
 # a PIN: set, asked for after a full stop, wrong one refused, right one opens
-up; up; up; tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; up; up; tap "Backup"; see "Daily copies"; back; up; up; tap "Settings"; up; see "Keep ringing"; back
+up; up; up; up; tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; up; up; tap "Backup"; see "Daily copies"; back; up; up; tap "Settings"; up; see "Keep ringing"; back
 adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; see "Enter your PIN"; for d in 1 1 1 1; do tap "$d"; done; see "Wrong PIN"
 for d in 2 5 8 0; do tap "$d"; done; see "My Day"
 tap "Calendar"; tap "Day"; tap "Next day"; up; see "Ali ko call"; tap "Ali ko call"; see "Ask about the price"; shot 29b-task; up; up; see "Find his number"; see "Photo or file"; shot 29c-subtasks; back
-tap "More"; up; up; up; tap "App lock"; tap "Turn off the lock"; tap "Turn off"; see "Set a PIN"
+tap "More"; up; up; up; up; tap "App lock"; tap "Turn off the lock"; tap "Turn off"; see "Set a PIN"
 
 # the reminder rings at 5 PM tomorrow
 adb shell input keyevent HOME; adb root >/dev/null; sleep 3; adb wait-for-device
@@ -166,7 +166,7 @@ tap "Paste the link"; tap "https://"; typ "https://drive.google.com/file/d/test/
 see "Recordings"; tap "Video"; sleep 3; tap "Start recording"; sleep 5; shot 24G-video; tap "Stop recording"; see "Script"; shot 24H-videorec; tap "Play"; sleep 2; shot 24I-play; back
 tap "Screen"; sleep 1; tap "Start recording"; sleep 2; shot 24J-ask; dump; if grep -q "A single app" shots/ui.xml; then tap "A single app"; sleep 1; tap "Entire screen"; sleep 1; fi; dump; if grep -q 'text="Start now"' shots/ui.xml; then tap "Start now"; else tap "Start"; fi; sleep 5; adb shell dumpsys notification --noredact | grep -q "Recording the screen" && echo "Seen: recording notification" || { echo "Not on screen: recording notification"; BAD=$((BAD+1)); }
 back; see "Recording the screen"; shot 24K-live; tap "Stop"; sleep 2; shot 24L-recs; tap "Interview practice"; see "Tell me about yourself"; shot 24M-interview; tap "Tell me about yourself"; shot 24N-question; back; back; back; dn; dn; see "Habits"
-up; up; up; tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; tap "Private"; for d in 2 5 8 0; do tap "$d"; done; see "Period"; tap "Add something"; tap "Time together"; tap "Start counting"; see "Just now"; tap "Private" ; tap "It started"; tap "Set"; see "Next around"; up; tap "Last period"; tap "Set"; see "0 weeks"; back; see "App lock"; adb shell input keyevent HOME; adb logcat -d | grep -i "time together" && { echo "Errors found: a private title in the log"; BAD=$((BAD+1)); }
+up; up; up; up; tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; tap "Private"; for d in 2 5 8 0; do tap "$d"; done; see "Period"; tap "Add something"; tap "Time together"; tap "Start counting"; see "Just now"; tap "Private" ; tap "It started"; tap "Set"; see "Next around"; up; tap "Last period"; tap "Set"; see "0 weeks"; back; see "App lock"; adb shell input keyevent HOME; adb logcat -d | grep -i "time together" && { echo "Errors found: a private title in the log"; BAD=$((BAD+1)); }
 fi
 adb logcat -d > shots/logcat.txt
 if grep -E "Process: $P|ANR in $P|E Priora" shots/logcat.txt; then echo "Errors found"; exit 1; fi
