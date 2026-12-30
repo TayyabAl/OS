@@ -20,6 +20,19 @@ if kind=='cards': items[0]['v']['look']='Cards'
 if kind=='ticked' or few:
     s=(D.replace(minute=0,second=0,microsecond=0)); k=[f'Same event~{s:%Y-%m-%dT%H:%M}','Whole day~'+s.strftime('%Y-%m-%dT00:00')]; items.append(dict(id='events',kind='events',v=dict(list='\n'.join(k))))
 o=dict(priora=1,tasks=T,projects=[dict(id='w',name='Wazaif',color='green',order=1),dict(id='p',name='Personal',color='red',order=2)],sections=[],name='Tayyab',welcomed=True,reminders=True,phoneCal=kind!='plain',more=dict(items=items),inbox='in',syncToken='abc')
+if kind=='new':
+    J=dict(from_='2026-12-01'); L=lambda a,n:dict(day=a,n=n,t='')
+    a,b=day(-40),day(300)
+    I=lambda i,k,log=None,**v:dict(id=i,kind=k,at=now*1000,v={x.rstrip('_'):str(y) for x,y in v.items()},log=log or [])
+    items+=[I('g1','aim',[L(day(-20),4),L(day(-3),1),L(day(0),1)],name='50 lithium batteries sold',area='Sales',target=50,unit='batteries',from_=a,by=b,why='A steady income for the family'),
+      I('g2','aim',name='Wazaif every day',area='Deen',link='t:r0',from_=a,by=b), I('g3','aim',name='A better job in BI',area='Career',steps='Update the CV\nApply to 20 companies\nTen interviews | practice\nSign',ok='Update the CV@'+day(-5),from_=a,by=b),
+      I('g4','aim',name='Finish the personal list',area='Home',link='p:p',from_=a,by=b), I('g5','aim',name='Read more',area='Learning',from_=a,by=b),
+      I('k1','know',title='X5 battery',topic='Batteries',text='Weight is 49 kg. Warranty is 3 years for the X5. It has a 5-inch screen and Wi-Fi.'), I('k2','know',title='Answer to: tubular is cheaper',topic='Sales',text='Lithium is sealed, charges faster and lasts more cycles.',aim='g1'), I('ix','index',t='Allah-us-Samad',list='Wazaif',note='1000 times after Isha'),
+      I('t1','tune',title='Favourite naat',list='Naat',by='A channel',link='https://youtu.be/abcdefghijk'), I('t2','tune',title='Work music',list='While working',link='https://open.spotify.com/playlist/1'),
+      I('c1','mycalc',name='My commission',formula='sale * 2% + 500'), I('kp','kept',name='Quotation Ahmed',form='emi',res='Every month: Rs 24,962',i_p=500000,i_r=18,i_n=24), I('q1','quote',to='Ahmed Traders',phone='03001234567',rows='ChargeX X5\t2\t250000\nInstallation\t1\t15000',less=5000,till=day(7),note='Three years warranty. Delivery in Rawalpindi and Islamabad.'),
+      I('co','cost',[L(D.strftime('%Y-%m'),45000)],name='Rent'), I('vp','product',name='X8',price=400000,note='8.6 kWh, 5 years warranty')]
+    o['memos']=[dict(id='n1',title='Wazifa rules',body='Read it 100 times.\nThen drink water.',at=now*1000)]
+    o['focus']=dict(phase='Focus',end=(now+1500)*1000,left=0,round=1,task='z9',work=25,rest=5,long=15,rounds=4)
 if kind=='up': o['cals']=['901']; T[0:0]=[]
 if kind=='picked': o['cals']=['901','902']
 json.dump(o,open('priora.json','w'))

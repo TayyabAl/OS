@@ -8,7 +8,18 @@ t() { adb shell input tap $1 $2; sleep ${3:-3}; }
 adb logcat -c; put ticked; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; look old-app
 adb install -r new.apk; adb logcat -c; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; look upgraded
 for r in home calendar projects focus more; do case $r in home) x=72;; calendar) x=216;; projects) x=360;; focus) x=504;; more) x=648;; esac; t $x 1420 4; look tab-$r; for u in 1 2 3 4; do adb shell input swipe 360 1050 360 450 250; sleep 1; done; look low-$r; done
-for k in ticked few done cal cards picked up plain; do put $k; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; look s-$k; done
-put ticked; for seed in 1 2 3; do adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3; adb shell monkey -p $P -s $seed --throttle 120 --pct-syskeys 0 --pct-appswitch 2 --ignore-security-exceptions 1500 2>&1 | grep -E "CRASH|Long Msg|Short Msg|ANR|at com" | cut -c1-240; look monkey-$seed; done
+adb shell appops set $P android:get_usage_stats allow; adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
+put new; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; look n-start
+go() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; look n-$1; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-3; }
+for g in aims week hub playlist wreport world living quote calc focus; do go $g; done
+f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
+f aims; t 360 640 4; look d-aim; adb shell input swipe 360 1150 360 350 300; sleep 2; look d-aim-2
+f hub; t 360 330 2; adb shell input text "X5%swarranty%skitni"; sleep 3; look d-ask; adb shell input keyevent 4; sleep 1
+f calc; t 360 330 2; adb shell input text "5%slakh%sEMI%s24%smonths%s18%25"; sleep 3; look d-smart; adb shell input keyevent 4; sleep 1; t 360 480 4; look d-emi; for n in 1 2 3; do adb shell input swipe 360 1150 360 350 300; sleep 2; look d-emi-$n; done
+f quote; t 360 340 4; look d-quote; adb shell input swipe 360 1150 360 350 300; sleep 2; look d-quote-2; t 540 1240 6; look d-pdf; adb shell input keyevent 4; adb shell ls -la /data/data/$P/cache/share
+adb shell am force-stop $P; adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<map><boolean name=\"on\" value=\"true\"/></map>' > /data/data/$P/shared_prefs/only.xml; chown -R $OWN /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
+put new; f focus; look l-focus; adb shell dumpsys activity services $P | grep -c OnlyService; adb shell pm list packages | grep -E "deskclock|chrome|youtube|calendar$|maps" | head
+adb shell monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5; look l-chrome; adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 4; look l-settings; adb shell monkey -p com.google.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5; look l-youtube; adb logcat -d | grep -E "Only|Bill" | head
+put new; for seed in 4 5; do adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3; adb shell monkey -p $P -s $seed --throttle 120 --pct-syskeys 0 --pct-appswitch 2 --ignore-security-exceptions 1500 2>&1 | grep -E "CRASH|Long Msg|Short Msg|ANR|at com" | cut -c1-240; look monkey-$seed; done
 adb logcat -d | grep -E "ANR in|OutOfMemory|lowmemorykiller.*tayyab" | head -5
 [ $BAD = 0 ] && echo "ALL FINE"; exit $BAD
