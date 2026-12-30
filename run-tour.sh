@@ -1,0 +1,29 @@
+P=com.tayyab.priora; mkdir -p shots; cp new.apk shots/Taynum.apk; adb root; sleep 4; adb wait-for-device; adb shell wm size 720x1600; adb shell wm density 320; adb install -r old.apk; adb shell pm grant $P android.permission.READ_CALENDAR; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; F=/data/data/$P/files; OWN=$(adb shell stat -c %u:%g $F | tr -d '\r'); BAD=0
+C="content://com.android.calendar"; Q="caller_is_syncadapter=true\&account_name=me\&account_type=LOCAL"; N=$(adb shell date +%s | tr -d '\r'); H=$((N/3600*3600))000; DAY=$((N/86400*86400))000
+for k in 1 2; do adb shell content insert --uri "$C/calendars?$Q" --bind _id:i:$((900+k)) --bind account_name:s:me --bind account_type:s:LOCAL --bind name:s:C$k --bind calendar_displayName:s:C$k --bind calendar_color:i:-14575885 --bind calendar_access_level:i:700 --bind ownerAccount:s:me --bind visible:i:1 --bind sync_events:i:1
+adb shell "content insert --uri $C/events --bind calendar_id:i:$((900+k)) --bind title:s:'13. Twin event (Din 4/365)' --bind dtstart:l:$H --bind dtend:l:$((H+900000)) --bind eventTimezone:s:UTC"; for d in 0 1 2 3; do adb shell "content insert --uri $C/events --bind calendar_id:i:$((900+k)) --bind title:s:'Same event' --bind dtstart:l:$((H+d*86400000)) --bind dtend:l:$((H+d*86400000+1800000)) --bind eventTimezone:s:UTC"; done; adb shell "content insert --uri $C/events --bind calendar_id:i:$((900+k)) --bind title:s:'Whole day' --bind dtstart:l:$DAY --bind duration:s:P1D --bind rrule:s:'FREQ=YEARLY' --bind allDay:i:1 --bind eventTimezone:s:UTC"; adb shell "content insert --uri $C/events --bind calendar_id:i:$((900+k)) --bind dtstart:l:$H --bind dtend:l:$H --bind eventTimezone:s:UTC"; done
+put() { adb shell am force-stop $P; python3 data.py $1 $(adb shell date +%s | tr -d '\r'); adb push priora.json $F/priora.json >/dev/null; adb shell "chown $OWN $F/priora.json; restorecon $F/priora.json; rm -f $F/priora.json.bak"; }
+look() { adb exec-out screencap -p > shots/$1.png; if adb logcat -d | grep -A40 "FATAL EXCEPTION" > shots/$1.txt; [ -s shots/$1.txt ]; then echo "CRASH in $1"; cut -c1-260 shots/$1.txt; BAD=1; adb logcat -c; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6; else echo "FINE $1 pid $(adb shell pidof $P | tr -d '\r')"; fi; }
+t() { adb shell input tap $1 $2; sleep ${3:-3}; }
+adb logcat -c; put ticked; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; look old-app
+adb install -r new.apk; adb logcat -c; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; look upgraded
+for r in home calendar projects focus more; do case $r in home) x=72;; calendar) x=216;; projects) x=360;; focus) x=504;; more) x=648;; esac; t $x 1420 4; look tab-$r; for u in 1 2 3 4; do adb shell input swipe 360 1050 360 450 250; sleep 1; done; look low-$r; done
+adb shell appops set $P android:get_usage_stats allow; adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
+put new; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; look n-start
+go() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; look n-$1; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-3; }
+for g in aims hub calc; do go $g; done
+f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
+f aims; t 360 640 4; look d-aim; adb shell input swipe 360 1150 360 350 300; sleep 2; look d-aim-2
+f hub; t 360 270 2; adb shell input text "X5%swarranty%skitni"; sleep 3; look d-ask; adb shell input keyevent 4; sleep 1
+f calc; t 360 330 2; adb shell input text "5%slakh%sEMI%s24%smonths"; sleep 3; look d-smart; adb shell input keyevent 4; sleep 1; t 360 480 4; look d-emi; for n in 1 2 3; do adb shell input swipe 360 1150 360 350 300; sleep 2; look d-emi-$n; done
+f quote; t 360 340 4; look d-quote; adb shell input swipe 360 1150 360 350 300; sleep 2; look d-quote-2; t 540 1240 6; look d-pdf; adb shell input keyevent 4; adb shell ls -la /data/data/$P/cache/share
+adb shell am force-stop $P; adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<map><boolean name=\"on\" value=\"true\"/></map>' > /data/data/$P/shared_prefs/only.xml; chown -R $OWN /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
+put new; f focus; look l-focus; adb shell dumpsys activity services $P | grep -c OnlyService; adb shell pm list packages | grep -E "deskclock|chrome|youtube|calendar$|maps" | head
+adb shell monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5; look l-chrome; adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 4; look l-settings; adb shell monkey -p com.google.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5; look l-youtube; adb logcat -d | grep -E "Only|Bill" | head
+echo "PHASE plain"; adb shell am force-stop $P; adb shell rm -f /data/data/$P/shared_prefs/only.xml; put ticked
+mk() { timeout 25 adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; timeout 240 adb shell monkey -p $P -s $1 --throttle 120 --pct-syskeys 0 --pct-appswitch 2 --ignore-security-exceptions 1000 2>&1 | grep -E "CRASH|Long Msg|Short Msg|ANR|NOT RESP|at com" | cut -c1-240; echo "monkey $1 ended ${PIPESTATUS[0]}"; timeout 20 adb exec-out screencap -p > shots/mk-$1.png; }
+mk 4; mk 5
+echo "PHASE locked"; adb shell am force-stop $P; adb shell "echo '<map><boolean name=\"on\" value=\"true\"/></map>' > /data/data/$P/shared_prefs/only.xml; chown $OWN /data/data/$P/shared_prefs/only.xml; restorecon -R /data/data/$P"; put new; mk 6; mk 7
+adb logcat -d | grep -E "FATAL|ANR in|Input dispatching|Reason:|E Priora| Only *:" | cut -c1-220 | head -20
+adb logcat -d | grep -E "ANR in|OutOfMemory|lowmemorykiller.*tayyab" | head -5
+[ $BAD = 0 ] && echo "ALL FINE"; exit $BAD
