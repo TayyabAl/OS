@@ -127,6 +127,13 @@ object Parse {
     /** "every day at 17:00" without the time. */
     fun base(rep: String) = rep.lowercase().replace("every!", "every").replace(Regex("\\s+at\\s+.*$"), "").replace(Regex("\\s+(?:starting|from|until|ending)\\s+.*$"), "").trim()
 
+    /** " ending 5 jan 2027" of a repeat, or nothing. It must go back to Todoist whenever the repeat does. */
+    fun tail(rep: String) = Regex("\\s(?:ending|until)\\s+(.+?)(?=\\s+at\\s|$)", RegexOption.IGNORE_CASE).find(rep)?.let { " ending " + it.groupValues[1].trim() } ?: ""
+    /** The last day of a repeat. */
+    fun end(rep: String): LocalDate? { val x = tail(rep).removePrefix(" ending ").ifEmpty { return null }; val m = Regex("(\\d{1,2}) ([a-z]{3})[a-z]* (\\d{4})", RegexOption.IGNORE_CASE).find(x); return runCatching { if (m != null) LocalDate.of(m.groupValues[3].toInt(), "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m.groupValues[2].lowercase()) / 3 + 1, m.groupValues[1].toInt()) else LocalDate.parse(x) }.getOrNull() }
+    /** Ticking this one ends the repeat. */
+    fun last(rep: String, due: LocalDate, today: LocalDate): Boolean { val e = end(rep) ?: return false; return (after(rep, due, today) ?: return false) > e }
+
     private fun step(rep: String, d: LocalDate, anchor: Int): LocalDate? {
         val b = base(rep)
         fun monthly(n: Long) = d.plusMonths(n).let { it.withDayOfMonth(minOf(anchor, it.lengthOfMonth())) }
@@ -172,6 +179,9 @@ object Parse {
         while (d <= today && guard++ < 4000) d = step(rep, d, due.dayOfMonth) ?: return null
         return d
     }
+
+    /** Where a repeated task stands after a tick: one of an earlier day leaves today's still to do, today's own goes to the next day. */
+    fun after(rep: String, due: LocalDate, today: LocalDate) = next(rep, due, if (due < today) today.minusDays(1) else today)
 
     /** Every date a task falls on between two days, for the calendar. */
     fun dates(t: Task, from: LocalDate, to: LocalDate): List<LocalDate> {

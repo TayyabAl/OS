@@ -111,11 +111,13 @@ object Store {
         val t = task(id) ?: return; val now = System.currentTimeMillis(); val before = db.tasks.filter { it.id == id || it.parent == id }
         val close = Sync.cmd("item_close", JSONObject().put("id", id))
         val due = t.date
-        if (t.rep != null && due != null) {
-            val next = Parse.next(t.rep, due, LocalDate.now())
+        if (t.rep != null && due != null && !Parse.last(t.rep, due, LocalDate.now())) {
+            val now0 = LocalDate.now(); val next = Parse.after(t.rep, due, now0)
             if (next == null && !connected) { toast = Toast("This repeat is one only Todoist can work out. Connect it first"); return }
             val h = t.copy(id = "h-" + id(), done = true, doneAt = now, hist = true, rep = null, parent = null)
-            edit(listOf(close)) { d -> d.copy(tasks = d.tasks.map {
+            // Todoist itself would go on with tomorrow, so it is told that today's is still open.
+            val keep = if (due < now0 && next == now0) listOf(Sync.cmd("item_update", JSONObject().put("id", id).put("due", Sync.dueJson(t.copy(due = next.toString()))))) else emptyList()
+            edit(listOf(close) + keep) { d -> d.copy(tasks = d.tasks.map {
                 if (it.id == id) it.copy(due = (next ?: due).toString(), day = null) else if (it.parent == id) it.copy(done = false) else it } + h) }
             toast = Toast(if (next != null) "Done. Next on ${dayName(next)}" else "Done") {
                 edit(listOf(Sync.cmd("item_update", JSONObject().put("id", id).put("due", Sync.dueJson(t))))) { d ->

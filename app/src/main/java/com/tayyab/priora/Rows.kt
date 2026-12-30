@@ -31,6 +31,7 @@ import java.time.LocalDate
         @Composable fun f(s: String, icon: String? = null, c: Color = pal.mut, dot: Color? = null) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (icon != null) Ico(icon, 13.dp, c); if (dot != null) Box(Modifier.size(8.dp).background(dot, CircleShape)); if (s.isNotEmpty()) Txt(s, 13.sp, c = c, max = 1) }
         if (w.isNotEmpty()) f(w, c = if (late) (if (pal.dark) Color(0xFFFF7A70) else Prio[0]) else pal.mut)
+        Series.din(t)?.let { f(it, c = pal.ac) }
         if (t.meets) f(" ", Kinds.first { it.first == t.kind }.third, taskColor(t))
         if (t.p < 4 && !t.done) f(prioText(t.p), "flag", Prio[t.p - 1])
         if (t.place.isNotEmpty()) f(t.place, "map-pin")
@@ -75,7 +76,10 @@ fun LazyListScope.cap(top: Boolean) { if (MyDay.flat) item("cap$top") { if (Loca
 /** Tasks under the day they are for. */
 fun LazyListScope.byDay(key: String, l: List<Task>, nav: Nav, showProject: Boolean = true) { l.sortedWith(smart).groupBy { if (it.late()) LocalDate.MIN else it.on() ?: LocalDate.MAX }.toSortedMap().forEach { (d, x) -> item(key + "day$d") { ListHead(if (d == LocalDate.MIN) "Overdue" else if (d == LocalDate.MAX) "No date" else dayName(d) + if (dayName(d).any(Char::isDigit)) "" else ", ${fmt(d, "d MMM")}", x.size, if (d == LocalDate.MIN) Prio[0] else pal.ac) }; tasks(key, x.sortedWith(compareBy({ it.time ?: "99" }, { it.p })), nav, d == LocalDate.MIN, showProject) } }
 /** Tasks written once for every day, such as "Surah Waqiah, 2 baar (Din 2/14)". The next one stands for all. */
-object Series { val open = androidx.compose.runtime.mutableStateMapOf<String, Boolean>(); private val rx = Regex("\\((?:din|day)\\s*(\\d+)\\s*/\\s*(\\d+)[^)]*\\)", RegexOption.IGNORE_CASE)
+object Series { private val began = Regex("\\bStart (\\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)", RegexOption.IGNORE_CASE); private val months = "janfebmaraprmayjunjulaugsepoctnovdec"
+    /** "Din 4/365" for a daily one that says "Start 27 Dec", when its name has no day of its own. */
+    fun din(t: Task): String? { if (t.rep == null || rx.containsMatchIn(t.t)) return null; val m = began.find(t.t) ?: return null; val d = t.date ?: return null; val mo = months.indexOf(m.groupValues[2].lowercase()) / 3 + 1; val at = runCatching { LocalDate.of(d.year, mo, m.groupValues[1].toInt()) }.getOrNull()?.let { if (it > d) it.minusYears(1) else it } ?: return null; val n = java.time.temporal.ChronoUnit.DAYS.between(at, d) + 1; val all = Regex("(\\d+) din\\b", RegexOption.IGNORE_CASE).find(t.note)?.groupValues?.get(1)?.toLongOrNull(); return if (all != null && n > all) null else "Din $n" + (if (all != null) "/$all" else "") }
+ val open = androidx.compose.runtime.mutableStateMapOf<String, Boolean>(); private val rx = Regex("\\((?:din|day)\\s*(\\d+)\\s*/\\s*(\\d+)[^)]*\\)", RegexOption.IGNORE_CASE)
     fun key(t: Task): String? { val m = rx.find(t.t) ?: return null; return t.t.substring(0, m.range.first).replace(Regex("[–—-]?\\s*\\d+\\s*(?:baar|bar|times|x)\\s*$", RegexOption.IGNORE_CASE), "").trim().lowercase() + "/" + m.groupValues[2] + "/" + t.proj }
     fun number(t: Task) = rx.find(t.t)?.groupValues?.get(1)?.toInt() ?: 0
     fun fold(l: List<Task>): List<Pair<Task, List<Task>>> { val g = l.filter { !it.done && key(it) != null }.groupBy { key(it)!! }.filter { it.value.size > 1 }; val seen = HashSet<String>(); return l.mapNotNull { t -> val k = if (t.done) null else key(t); val x = k?.let { g[it] }; if (x == null) t to emptyList() else if (!seen.add(k)) null else x.sortedWith(compareBy({ it.due ?: "9" }, { number(it) })).let { it.first() to it.drop(1) } } } }

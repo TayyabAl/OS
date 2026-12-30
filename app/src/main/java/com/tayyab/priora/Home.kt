@@ -25,7 +25,9 @@ import java.time.LocalTime
     val today = open.filter { !it.late(now) && (it.on(now) == now || it.day == key) }
     val done = db.todo.filter { it.done && it.parent == null && dayOf(it.doneAt) == now }.sortedByDescending { it.doneAt }
     // The same event can stand in two calendars. It is shown once.
-    val events = rememberEvents(now, now).distinctBy { Seen.key(it) }; val seen = events.filter { Seen.has(it) }; val left = events - seen.toSet()
+    val events = rememberEvents(now, now).distinctBy { Seen.key(it) }; val pairs = remember(events, db.tasks) { events.associateWith { MyDay.twin(it, db.todo, now) } }
+    // What is also a task is one line, the task. Only when the calendar is shown alone does the event stand for both.
+    val own = if (view == "Calendar") events else events.filter { pairs[it] == null }; val seen = own.filter { e -> pairs[e]?.let { MyDay.ticked(it, now) } ?: Seen.has(e) }; val left = own - seen.toSet()
     val parts = remember(today, left, view, sort, db.projects) { MyDay.parts(today, left, view, sort, db.projects.associate { it.id to it.name }, now) }; val doneT = if (view == "Calendar") done.filter { it.meets } else done; val doneE = if (view == "Tasks") emptyList() else seen
     var choose by remember { mutableStateOf(false) }; if (choose) MyDaySort { choose = false }
 
@@ -50,8 +52,8 @@ import java.time.LocalTime
         else { cap(true)
             if (showOpen) { if (late.isNotEmpty()) { item("lh") { ListHead("Overdue", late.size, Prio[0]) { Lnk("Move all to today") { val b = late.associateBy { it.id }; late.forEach { t -> Store.change(t.id) { it.copy(due = key) } }
                 Store.toast = Store.Toast("${plural(late.size, "task")} moved to today") { b.forEach { (i, o) -> Store.change(i) { it.copy(due = o.due) } } } } } }; tasks("l", late, nav, showProject = sort != "Project") }
-                parts.forEach { (h, l) -> if (h.isNotEmpty() || late.isNotEmpty()) item("h$h") { ListHead(h.ifEmpty { "Today" }, l.size) }; items(l, { it.key }) { x -> Column(Modifier.animateItem()) { if (x.t != null) Row_(x.t, nav, showDate = false, showProject = sort != "Project") else ListEvent(x.e!!, now) } } } }
-            if (showDone) { item("dh") { ListHead("Done", doneT.size + doneE.size, pal.mut) }; items(doneE, { "de" + Seen.key(it) }) { ListEvent(it, now) }; tasks("d", doneT, nav, false, sort != "Project") }
+                parts.forEach { (h, l) -> if (h.isNotEmpty() || late.isNotEmpty()) item("h$h") { ListHead(h.ifEmpty { "Today" }, l.size) }; items(l, { it.key }) { x -> Column(Modifier.animateItem()) { if (x.t != null) Row_(x.t, nav, showDate = false, showProject = sort != "Project") else ListEvent(x.e!!, now, pairs[x.e]) } } } }
+            if (showDone) { item("dh") { ListHead("Done", doneT.size + doneE.size, pal.mut) }; items(doneE, { "de" + Seen.key(it) }) { ListEvent(it, now, pairs[it]) }; tasks("d", doneT, nav, false, sort != "Project") }
             cap(false) }
     }
 }
@@ -67,6 +69,13 @@ object MyDay { const val ID = "myday"; private val it0 get() = Store.db.more.ite
     fun set(k: String, v: String) = Items.save((it0 ?: Item(ID, "myday")).put(k, v))
     fun on(k: String) = if (k in Base) k !in it0?.l("off").orEmpty() else k in it0?.l("extra").orEmpty()
         fun flip(k: String) { val f = if (k in Base) "off" else "extra"; val o = it0?.l(f).orEmpty(); set(f, (if (k in o) o - k else o + k).joinToString("|")) }
+    private val num = Regex("^[*\\s]*0*(\\d{1,3})[.)]"); private fun words(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+    /** The task that says the same as this event: the same minute, and the same number in front ("13. ...") or the same name. */
+    fun twin(e: Event, l: List<Task>, now: LocalDate): Task? { if (e.allDay || e.start.toLocalDate() != now) return null; val at = e.start.toLocalTime().toString().take(5); val n = num.find(e.t)?.groupValues?.get(1)
+        val s = l.filter { t -> t.parent == null && t.time == at && (n != null && num.find(t.t)?.groupValues?.get(1) == n || words(t.t) == words(e.t)) }
+        // Today's, open or done; else a daily one that is already past today because it was ticked elsewhere.
+        return s.firstOrNull { !it.done && it.date == now } ?: s.firstOrNull { it.done && it.date == now } ?: s.firstOrNull { !it.done && it.rep != null && (it.date ?: now) > now } }
+    fun ticked(t: Task, now: LocalDate) = t.done || (t.date ?: now) > now
     /** The open things of the day under their headings. Sorted by time or name there is one heading, left empty. */
     fun parts(tasks: List<Task>, events: List<Event>, view: String, sort: String, names: Map<String, String>, now: LocalDate): List<Pair<String, List<DayLine>>> { val l = (if (view == "Calendar") tasks.filter { it.meets } else tasks).map { t -> DayLine("t" + t.id, if (t.on(now) == now) t.time ?: "99" else "99", t.p, t.t, t) } + (if (view == "Tasks") emptyList() else events.distinctBy { Seen.key(it) + it.cal }).map { e -> DayLine("e" + Seen.key(e) + e.cal, if (e.allDay || e.start.toLocalDate() < now) "" else e.start.toLocalTime().toString().take(5), 4, e.t, e = e) }
         val s = when (sort) { "Priority" -> l.sortedWith(compareBy({ it.p }, { it.time })); "Name" -> l.sortedBy { it.name.lowercase() }; else -> l.sortedWith(compareBy({ it.time }, { it.p }, { it.t?.order ?: 0L })) }
@@ -75,6 +84,6 @@ object MyDay { const val ID = "myday"; private val it0 get() = Store.db.more.ite
 @Composable private fun Choices() { Picks("Show", MyDay.Views, MyDay.view) { MyDay.set("view", it) }; Picks("Sort by", MyDay.Sorts.map { it to it }, MyDay.sort) { MyDay.set("sort", it) } }
 @Composable fun MyDaySort(close: () -> Unit) = Sheet("My Day", close) { Choices(); Btn("Done", Modifier.fillMaxWidth().padding(20.dp), on = close) }
 @Composable fun MyDaySheet(close: () -> Unit) = Sheet("What My Day shows", close) { Choices(); Picks("Tasks as", listOf("List" to "Simple list", "Cards" to "Cards"), if (MyDay.flat) "List" else "Cards") { MyDay.set("look", it) }; Txt("Also show", 14.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, top = 16.dp)); MyDay.Rows.forEach { (k, x) -> val on = MyDay.on(k); Row(Modifier.fillMaxWidth().clickable { MyDay.flip(k) }.heightIn(min = 58.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Txt(x.first, 16.sp, FontWeight.Medium); Txt(x.second, 14.sp, c = pal.mut) }; Onoff(on) { MyDay.flip(k) } } }; Btn("Done", Modifier.fillMaxWidth().padding(20.dp), on = close) }
-@Composable private fun ListEvent(e: Event, d: LocalDate) = if (MyDay.flat) Column(Modifier.background(pal.card)) { EventRow(e, d); Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(1.dp).background(pal.line)) } else Card { EventRow(e, d) }
-@Composable fun EventRow(e: Event, d: LocalDate) { val on = Seen.has(e); Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 2.dp, bottom = 2.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Tick(on, Color(0xFF3569F0), (if (on) "Not done, " else "Done, ") + e.t, 24.dp) { Seen.flip(e) }
+@Composable private fun ListEvent(e: Event, d: LocalDate, twin: Task? = null) = if (MyDay.flat) Column(Modifier.background(pal.card)) { EventRow(e, d, twin); Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(1.dp).background(pal.line)) } else Card { EventRow(e, d, twin) }
+@Composable fun EventRow(e: Event, d: LocalDate, twin: Task? = null) { val on = twin?.let { MyDay.ticked(it, d) } ?: Seen.has(e); Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 2.dp, bottom = 2.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { Tick(on, Color(0xFF3569F0), (if (on) "Not done, " else "Done, ") + e.t, 24.dp) { if (twin == null) Seen.flip(e) else if (!on) Store.complete(twin.id) else if (twin.done && !twin.hist) Store.reopen(twin.id) else Store.toast = Store.Toast("This one is done for today") }
     Column(Modifier.weight(1f).padding(vertical = 6.dp)) { Txt(e.t, 16.sp, c = if (on) pal.mut else pal.ink, max = 2, lh = 21.sp, strike = on); Txt(listOf(if (e.allDay) "All day" else (if (e.start.toLocalDate() < d) "Since ${fmt(e.start.toLocalDate(), "d MMM")}" else clockText(e.start.toLocalTime()) + " to " + clockText(e.end.toLocalTime())), e.place).filter { it.isNotBlank() }.joinToString(", "), 13.sp, c = pal.mut, max = 1) }; Ico("calendar", 18.dp, pal.mut) } }

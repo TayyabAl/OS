@@ -25,7 +25,7 @@ object Sync {
     fun dueJson(t: Task): Any {
         val d = t.due ?: return JSONObject.NULL
         val o = JSONObject().put("date", if (t.time != null) "${d}T${t.time}:00" else d)
-        if (t.rep != null) o.put("string", Parse.base(t.rep) + (t.time?.let { " at $it" } ?: "")).put("lang", "en").put("is_recurring", true)
+        if (t.rep != null) o.put("string", Parse.base(t.rep) + (t.time?.let { " at $it" } ?: "") + Parse.tail(t.rep)).put("lang", "en").put("is_recurring", true)
         return o
     }
 
