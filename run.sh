@@ -14,8 +14,8 @@ go() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 
 for g in aims week hub playlist wreport world living quote calc focus; do go $g; done
 f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
 f aims; t 360 640 4; look d-aim; adb shell input swipe 360 1150 360 350 300; sleep 2; look d-aim-2
-f hub; t 360 330 2; adb shell input text "X5%swarranty%skitni"; sleep 3; look d-ask; adb shell input keyevent 4; sleep 1
-f calc; t 360 330 2; adb shell input text "5%slakh%sEMI%s24%smonths%s18%25"; sleep 3; look d-smart; adb shell input keyevent 4; sleep 1; t 360 480 4; look d-emi; for n in 1 2 3; do adb shell input swipe 360 1150 360 350 300; sleep 2; look d-emi-$n; done
+f hub; t 360 270 2; adb shell input text "X5%swarranty%skitni"; sleep 3; look d-ask; adb shell input keyevent 4; sleep 1
+f calc; t 360 330 2; adb shell input text "5%slakh%sEMI%s24%smonths"; sleep 3; look d-smart; adb shell input keyevent 4; sleep 1; t 360 480 4; look d-emi; for n in 1 2 3; do adb shell input swipe 360 1150 360 350 300; sleep 2; look d-emi-$n; done
 f quote; t 360 340 4; look d-quote; adb shell input swipe 360 1150 360 350 300; sleep 2; look d-quote-2; t 540 1240 6; look d-pdf; adb shell input keyevent 4; adb shell ls -la /data/data/$P/cache/share
 adb shell am force-stop $P; adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<map><boolean name=\"on\" value=\"true\"/></map>' > /data/data/$P/shared_prefs/only.xml; chown -R $OWN /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
 put new; f focus; look l-focus; adb shell dumpsys activity services $P | grep -c OnlyService; adb shell pm list packages | grep -E "deskclock|chrome|youtube|calendar$|maps" | head
