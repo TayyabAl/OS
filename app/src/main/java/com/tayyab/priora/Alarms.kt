@@ -93,7 +93,7 @@ class AlarmReceiver : BroadcastReceiver() {
             val open = db.todo.filter { !it.done && it.parent == null && it.due != null }
             val all = open.filter { it.on() == today }.sortedWith(smart); val now = all.filter { !it.meets }; val meet = all.filter { it.meets }; val late = open.count { it.late() }
             val say = listOfNotNull(meet.size.takeIf { it > 0 }?.let { plural(it, "event") }, now.size.takeIf { it > 0 }?.let { plural(it, "task") }, late.takeIf { it > 0 }?.let { "$it overdue" })
-            if (say.isNotEmpty()) Alarms.show(c, 1, "Your day", say.joinToString(", ") + (all.firstOrNull()?.let { ". First: ${it.t}" } ?: ""), null, "review")
+            val text = Aims.morning(db, today); if (say.isNotEmpty() || text.isNotEmpty()) Alarms.show(c, 1, if (say.isEmpty()) "Your day" else "Today: " + say.joinToString(", "), text.ifEmpty { "Choose three things for today" }, null, "review")
             Alarms.plan(); return
         }
         if (i.getBooleanExtra("evening", false)) { val left = db.todo.count { !it.done && it.parent == null && !it.meets && (it.on() == today || it.late() || it.day == today.toString()) }; val done = db.todo.count { it.done && it.parent == null && dayOf(it.doneAt) == today }

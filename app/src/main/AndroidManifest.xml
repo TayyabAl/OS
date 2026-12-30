@@ -29,7 +29,13 @@
     <uses-feature android:name="android.hardware.location" android:required="false"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- Focus lock: sees which app is open and covers it, only while the timer runs and only when turned on. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <queries>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent>
         <package android:name="com.google.android.apps.docs"/>
         <package android:name="com.anthropic.claude"/>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
@@ -63,6 +69,9 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files"/>
         </provider>
         <service android:name=".ScreenService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone"/>
+        <service android:name=".OnlyService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps distracting apps closed while the focus timer runs"/>
+        </service>
         <service android:name=".RideService" android:exported="false" android:foregroundServiceType="location"/>
         <service android:name=".HikeService" android:exported="false" android:foregroundServiceType="location"/>
         <service android:name=".HereService" android:exported="false" android:foregroundServiceType="location"/>

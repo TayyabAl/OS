@@ -90,6 +90,7 @@ private fun DrawScope.ticks(n: Int, part: Float, on: Color, off: Color, len: Flo
             else { Btn2("Stop", Modifier.weight(1f)) { Focus.stop(); Beep.play(1) }; Btn2("Skip", Modifier.weight(1f)) { Focus.skip() }; if (run) Btn("Pause", Modifier.weight(1.2f)) { Focus.pause() } else Btn(if (left == all) "Start" else "Go on", Modifier.weight(1.2f)) { Focus.go() } } }
         if (t != null) Lnk("Finish this task") { Store.complete(t.id) }
     } }
+    OnlyCard()
     val d = LocalDate.now(); val week = (6L downTo 0L).map { d.minusDays(it) }; val mins = Store.db.focused; val max = maxOf(60, week.maxOf { mins[it.toString()] ?: 0 })
     Card { Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Txt("${mins[d.toString()] ?: 0} minutes today", 17.sp, FontWeight.SemiBold); Txt("${week.sumOf { mins[it.toString()] ?: 0 }} in the last 7 days", 14.sp, c = pal.mut) }; Lnk("Lengths and beep") { set = true } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) { week.forEach { x -> val v = mins[x.toString()] ?: 0; Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.fillMaxWidth().height((56 * v / max).dp.coerceAtLeast(4.dp)).background(if (v > 0) Gold else pal.line, RoundedCornerShape(5.dp))); Txt(fmt(x, "EEE"), 12.sp, c = pal.mut, m = Modifier.padding(top = 6.dp), max = 1) } } } }
@@ -114,6 +115,7 @@ private fun DrawScope.ticks(n: Int, part: Float, on: Color, off: Color, len: Flo
     Card { Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) { DayClock(270.dp, pal.ink, pal.mut.copy(alpha = .4f))
         Digits(fmtTime(t.toLocalTime()), 40.sp, pal.ink, Modifier.padding(top = 16.dp), say = clockText(t.toLocalTime())); Txt(fmt(t.toLocalDate(), "EEEE, d MMMM yyyy"), 15.sp, c = pal.mut)
         if (u == null) Txt("Nothing with a time in the next day", 15.sp, c = pal.mut, m = Modifier.padding(top = 12.dp)) else Digits("${u.task.t} in ${span(u.at - now)}", 15.sp, pal.ink, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), FontWeight.Medium, "${u.task.t} in ${spoken(u.at - now)}") } }
+    Card { Line2("World clock", World.mine().take(3).joinToString(", ") { x -> "${x.name} ${clockText(t.withZoneSameInstant(ZoneId.of(x.zone)).toLocalTime())}" }.ifEmpty { "Choose your cities" }, icon = "clock") { nav.go("world") } }
     Card { Row(Modifier.fillMaxWidth().clickable { nav.go("desk") }.padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Ico("maximize", 22.dp); Column(Modifier.weight(1f)) { Txt("Desk clock", 16.sp, FontWeight.Medium); Txt("Fills the screen and keeps it on", 14.sp, c = pal.mut) }; Ico("chevron-right", 18.dp, pal.mut) } } }
 fun fmtTime(t: LocalTime): String = t.format(java.time.format.DateTimeFormatter.ofPattern("h:mm:ss a", java.util.Locale.ENGLISH))
 
