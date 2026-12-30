@@ -92,7 +92,7 @@ object Aims {
         fun amount(d: Double) = Calc.num(if (d >= 10) Math.ceil(d - 1e-9) else Math.ceil(d * 10 - 1e-9) / 10, 1) + i.s("unit").let { if (it.isEmpty()) "" else " $it" }
     }
     /** "3" or, when it is less than one, how often one is needed. */
-    fun pace(d: Double, day: Boolean = false): String = if (d <= 0) "0" else if (d >= 1) Calc.num(Math.ceil(d - 1e-9), 0) else if (day) Math.round(1 / d).let { if (it <= 7) "1 in $it days" else if (it <= 14) "1 a week" else if (it <= 45) "1 a month" else "None today" } else "1"
+    fun pace(d: Double, day: Boolean = false): String = if (d <= 0) "0" else if (d >= 1) Calc.num(Math.ceil(d - 1e-9), 0) else if (day) Math.round(1 / d).let { if (it <= 7) "1 in $it days" else if (it <= 14) "1 a week" else if (it <= 45) "1 a month" else "Free" } else "1"
     fun all(db: Db) = db.more.items.filter { it.kind == "aim" }
     fun states(db: Db, now: LocalDate) = all(db).map { State(it, db, now) }
 
