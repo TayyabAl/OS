@@ -7,7 +7,13 @@ for i in range(1,15): T.append(dict(id=f'w{i}',t=f'07. Evening – {i} baar (Din
 for i,t in enumerate(['06:45','15:00','16:45','20:00','20:45','21:00','21:30']): T.append(dict(id=f'r{i}',t=f'{i+2:02d}. Daily {i} · Start 27 Dec',p=2,proj='w',due=day(0),time=t,rep='every day')); T.append(dict(id=f'h-{i}',t=f'{i+2:02d}. Daily {i} · Start 27 Dec',p=2,proj='w',due=day(0),time=t,done=True,doneAt=now*1000,hist=True))
 T+= [dict(id='m1',t='Milk',labels=['grocery'],p=4),dict(id='m2',t='Bread',labels=['grocery'],p=4)]
 items=[dict(id='myday',kind='myday',v=dict(off='twice|morning'))]
-if kind=='ticked':
+few=kind in('few','done','cal','picked','cards')
+if few: T=T[:13]
+if kind=='done': items[0]['v']['view']='Completed'
+if kind=='cal': items[0]['v']['view']='Calendar'
+if kind=='cards': items[0]['v']['look']='Cards'
+if kind=='ticked' or few:
     s=(D.replace(minute=0,second=0,microsecond=0)); k=[f'Same event~{s:%Y-%m-%dT%H:%M}','Whole day~'+s.strftime('%Y-%m-%dT00:00')]; items.append(dict(id='events',kind='events',v=dict(list='\n'.join(k))))
 o=dict(priora=1,tasks=T,projects=[dict(id='w',name='Wazaif',color='green',order=1),dict(id='p',name='Personal',color='red',order=2)],sections=[],name='Tayyab',welcomed=True,reminders=True,phoneCal=kind!='plain',more=dict(items=items),inbox='in',syncToken='abc')
+if kind=='picked': o['cals']=['901','902']
 json.dump(o,open('priora.json','w'))
