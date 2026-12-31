@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "3.4"
+        versionName = "3.4.1"
     }
 
     // One fixed key, so a newer APK installs over the older one and keeps the tasks.
@@ -54,6 +54,9 @@ dependencies {
     // The Studio: the camera with a script on top, and QR codes.
     for (x in listOf("camera2", "lifecycle", "video", "view")) implementation("androidx.camera:camera-$x:1.4.1")
     implementation("com.google.zxing:core:3.5.3")
+    // Scan: the scanner and the reader live in Google Play services, so the app stays small.
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

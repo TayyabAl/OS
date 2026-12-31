@@ -68,7 +68,10 @@ val Kinds2: Map<String, Kind2> = mapOf(
     "aim" to Kind2("Goal", "target", "aim", listOf(F("name", "What will be true at the end of the year?"), F("area", "Area", Is.PICK, Aims.Areas.keys.toList()), F("target", "How much? Leave empty for steps", Is.NUM), F("unit", "Of what? Such as books, kg, Rs"), F("from", "Begins", Is.DATE), F("by", "Until", Is.DATE), F("steps", "Or steps, one a line", Is.LONG), F("why", "Why does it matter to you?", Is.LONG))),
     "weekly" to Kind2("Weekly review", "calendar-check", "week", listOf(F("date", "Week of", Is.DATE), F("good", "Went well", Is.LONG), F("stuck", "Stuck", Is.LONG), F("next", "Next week", Is.LONG))),
     "know" to Kind2("Knowledge", "layers", "hub", listOf(F("title", "What is it?"), F("topic", "Topic, such as Work, Deen, Health"), F("text", "What you want to know again", Is.LONG), F("link", "Link (optional)"))),
-    "tune" to Kind2("Playlist link", "play", "playlist", listOf(F("title", "Name"), F("list", "Playlist", Is.PICK, Tunes.Lists), F("by", "By"), F("link", "Link"))),
+    "tune" to Kind2("Playlist link", "play", "playlist", listOf(F("title", "Name"), F("list", "Playlist"), F("by", "By"), F("link", "Link"))),
+    "plist" to Kind2("Playlist", "play", "playlist", listOf(F("name", "Name"))),
+    "scan" to Kind2("Scan", "camera", "scan", listOf(F("title", "Name"), F("text", "Words", Is.LONG)), true),
+    "branch" to Kind2("Branch", "store", "reputation", listOf(F("name", "Branch, as it is called on Google"), F("rival", "This is a competitor", Is.YES), F("g", "Google Maps link (optional)"), F("f", "Facebook page link"), F("i", "Instagram link"), F("t", "TikTok link"))),
     "mycalc" to Kind2("My calculator", "calculator", "calc", listOf(F("name", "Name"), F("formula", "Formula"))),
     "kept" to Kind2("Saved result", "bookmark", "calc", listOf(F("name", "Name"), F("res", "Result"))),
     "quote" to Kind2("Quotation", "file-text", "quote", listOf(F("to", "Customer"), F("note", "Terms", Is.LONG))),
@@ -194,6 +197,7 @@ object Items { fun of(k: String, m: Extra = Store.db.more) = m.items.filter { it
             "home" -> say(i.d("seen"), "House visit today", t, "house", 9)
             "post" -> if (i.s("state") != "Posted") i.d("date")?.let { d -> val at = d.atTime(i.s("time").ifEmpty { "18:00" }.let(LocalTime::parse)); if (at > now && at < now.plusDays(32)) o += Call(at, "Time to post", t, "market") } } }
         if (x.items.any { it.kind == "aim" }) { val s = d0.plusDays((7 - d0.dayOfWeek.value).toLong()); listOf(s, s.plusDays(7)).forEach { d -> say(d, "Weekly review", "Five minutes: what moved, what is stuck, the next three", "week", 19) } }
+        val b = x.items.filter { it.kind == "branch" && it.log.isNotEmpty() }.mapNotNull(Fame::last).minOrNull(); if (b != null) say(maxOf(b.plusDays(7), d0), "Reputation", "A week is over. Write the new numbers of your branches", "reputation", 11)
         // Children grow: measure again after three months.
         x.people.filter { it.kid }.forEach { p -> x.items.filter { it.kind == "size" && it.s("who") == p.id }.mapNotNull { it.d("date") }.maxOrNull()?.let { say(it.plusDays(90), "Measure ${p.name} again", "Three months have passed", "family") } }
         (0L..7L).map { d0.plusDays(it) }.forEach { d -> x.items.firstOrNull { it.id == "meal/$d" }?.s("D")?.ifEmpty { null }?.let { say(d, "Dinner: $it", "Check that everything is at home", "meals", 16) } }

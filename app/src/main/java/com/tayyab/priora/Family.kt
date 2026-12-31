@@ -83,7 +83,7 @@ private fun section(l: androidx.compose.foundation.lazy.LazyListScope, m: Extra,
 
 // ---- papers ----
 @Composable fun DocsPage(nav: Nav, pad: PaddingValues) = Gate("docs", "Documents", nav, pad, true) { val m = Store.db.more; val now = LocalDate.now(); var edit by remember { mutableStateOf<Item?>(null) }; edit?.let { EditItem(it, { edit = null }) }; val l = m.items.filter { it.kind == "doc" }.sortedBy { it.s("till").ifEmpty { "9" } }; val new = { edit = Items.new("doc") }
-    Shell("Documents", "Only behind your PIN", nav, pad, { IcoBtn("plus", "Add a document", pal.onWall, on = new) }) {
+    Shell("Documents", "Only behind your PIN", nav, pad, { IcoBtn("camera", "Scan a paper", pal.onWall) { nav.go("scan") }; IcoBtn("plus", "Add a document", pal.onWall, on = new) }) {
         if (l.isEmpty()) first("Your papers, always with you", "Photos of CNIC, passport, licence, degrees and car papers. You are told a month before one runs out.", "Add a document", new)
         items(l, { it.id }) { i -> val d = i.d("till")?.let { ChronoUnit.DAYS.between(now, it) }; Card(Modifier.animateItem()) { Line2(i.s("name"), listOfNotNull(m.people.firstOrNull { it.id == i.s("who") }?.name, d?.let { if (it < 0) "ran out ${fmt(i.d("till")!!, "d MMM yyyy")}" else "valid until ${fmt(i.d("till")!!, "d MMM yyyy")}" }).joinToString(", ").ifEmpty { i.s("type") }, i.files, "file-text", hot = d != null && d < 30) { edit = i } } }
         if (l.isNotEmpty()) item("note") { Card { Txt("A backup file holds these photos too. Keep it somewhere only you can open.", 13.sp, c = pal.mut, m = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) } } } }
