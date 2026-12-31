@@ -16,12 +16,12 @@ for g in plist:Naats scan frames listing:l1 listing:l2; do go $g; done
 f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
 f frame:fr; t 360 420 3; look d-box; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
 adb push pic.png /sdcard/Pictures/pic.png >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/pic.png >/dev/null; sleep 4; ID=$(adb shell content query --uri content://media/external/images/media --projection _id | grep -o '_id=[0-9]*' | tail -1 | cut -d= -f2); echo "FINE picture $ID"
-adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$ID --grant-read-uri-permission >/dev/null 2>&1; sleep 5; look d-share; tap "P-1  7 marla flat, Sky Plaza"; look d-shared; FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }; FR
+adb shell pm grant $P android.permission.READ_EXTERNAL_STORAGE; adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$ID --grant-read-uri-permission >/dev/null 2>&1; sleep 5; look d-share; tap "P-1  7 marla flat, Sky Plaza"; look d-shared; FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }; FR
 adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'P-1 pasand nahi. Mujhe yeh chahiye:
 Area: G-13
 Size: 7 marla
 Budget: 2 crore' >/dev/null 2>&1"; sleep 4; look d-text; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "Answer of|Send" | cut -c1-200
 tap "Answer of a property client"; look d-reply; tap "Bilal"; look d-client; FR
-f listing:l1; tap "Send"; look d-send; tap "Pictures and details"; look d-sent; FR; sleep 2
-f frame:fr; tap "PDF"; sleep 2; look d-pdf; FR; f frame:labelingeffect; tap "PDF"; sleep 2; adb shell input keyevent 4; for x in Branch Labeling; do Y=$(adb shell ls /data/data/$P/cache/share | tr -d '\r' | grep "^$x.*pdf" | head -1); adb exec-out cat "/data/data/$P/cache/share/${Y// /\\ }" > "shots/$x.pdf"; done
+f listing:l1; tap "Send"; look d-send; adb shell ls -la $F/att; tap "Pictures and details"; look d-sent; FR; sleep 2
+f frame:fr; tap "PDF"; sleep 2; look d-pdf; FR; f frame:labelingeffect; tap "PDF"; sleep 2; adb shell input keyevent 4; adb pull /data/data/$P/cache/share shots/pdfs; ls shots/pdfs
 [ $BAD = 0 ] && echo "ALL FINE"; exit $BAD
