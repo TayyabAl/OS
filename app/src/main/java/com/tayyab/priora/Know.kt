@@ -59,7 +59,7 @@ object Know {
         if (!shut("learn")) { val clips = m.items.filter { it.kind == "clip" }.groupBy { it.s("ref") }; m.items.filter { it.kind == "video" }.forEach { v -> o += Fact("play", v.s("title"), (listOf(v.s("sum"), v.s("note")) + clips[v.id].orEmpty().map { it.s("text") }).filter { it.isNotEmpty() }.joinToString("\n"), v.s("skill").ifEmpty { "Videos" }, "Learn", "video", v.id) } }
         if (!shut("books")) db.reads.forEach { b -> o += Fact("bookmark", b.title, (listOf(b.author) + b.marks.filter { it.lit }.map { it.text }).filter { it.isNotEmpty() }.joinToString("\n"), "Books", "Library", "read", b.id) }
         if (!shut("sales")) m.items.filter { it.kind == "product" }.forEach { o += Fact("package", it.s("name"), listOf(if (it.n("price") > 0) "Price ${money(it.n("price"))}" else "", it.s("note")).filter { x -> x.isNotEmpty() }.joinToString("\n"), "Products", "Sales", "sales", it.id) }
-        return o }
+        return o.filter { Cards.free(it.go, m, lockOn) } }
     /** The handbook as facts, so that one question looks in both. */
     val book by lazy { Frames.All.map { f -> Fact(Frames.Groups[f.group]!!.first, f.name, listOf(f.what, f.ur, f.whenTo, f.ex).joinToString("\n"), f.group, "Handbook", "frame", f.id) } }
     /** Everyday words of Roman Urdu, and the English ones that the handbook uses. */
@@ -104,8 +104,8 @@ object Tunes {
 
 @Composable fun AskPage(id: String, nav: Nav, pad: PaddingValues) {
     val db = Store.db; val c = LocalContext.current; var q by rememberSaveable { mutableStateOf("") }; var topic by rememberSaveable { mutableStateOf("") }; var edit by remember { mutableStateOf<Item?>(null) }; edit?.let { EditItem(it, { edit = null }) }; var see by remember { mutableStateOf(id.ifEmpty { null }) }
-    var full by remember { mutableStateOf<List<Know.Fact>>(emptyList()) }; LaunchedEffect(db) { full = withContext(Dispatchers.Default) { Know.all(db, Lock.on) + AskAll.cards(db, Lock.on) + Know.book } }
-    var hits by remember { mutableStateOf<List<Know.Found>>(emptyList()) }; var done by remember { mutableStateOf("") }; LaunchedEffect(q, full) { if (q.isBlank()) { hits = emptyList(); done = ""; return@LaunchedEffect }; kotlinx.coroutines.delay(180); hits = withContext(Dispatchers.Default) { Know.find(full, q) }; if (full.isNotEmpty()) done = q }; val today = remember(q, db) { AskAll.now(db, q, Lock.on) }
+    var full by remember { mutableStateOf<List<Know.Fact>>(emptyList()) }; LaunchedEffect(db) { full = withContext(Dispatchers.Default) { Know.all(db, Lock.cards) + AskAll.cards(db, Lock.cards) + Know.book } }
+    var hits by remember { mutableStateOf<List<Know.Found>>(emptyList()) }; var done by remember { mutableStateOf("") }; LaunchedEffect(q, full) { if (q.isBlank()) { hits = emptyList(); done = ""; return@LaunchedEffect }; kotlinx.coroutines.delay(180); hits = withContext(Dispatchers.Default) { Know.find(full, q) }; if (full.isNotEmpty()) done = q }; val today = remember(q, db) { AskAll.now(db, q, Lock.cards) }
     fun open(f: Know.Fact) { if (f.go == "hub") see = f.id else nav.go(f.go, f.id) }
     Items.find(see.orEmpty())?.let { i -> Sheet(i.s("title"), { see = null }) { Txt(i.s("topic").ifEmpty { "General" }, 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp)); if (i.s("text").isNotEmpty()) Txt(i.s("text"), 17.sp, m = Modifier.padding(horizontal = 20.dp, vertical = 10.dp), lh = 26.sp); if (i.s("link").isNotEmpty()) Lnk("Open ${Tunes.app(i.s("link"))}", Modifier.padding(horizontal = 12.dp)) { Tunes.open(c, i.s("link")) }
         Items.find(i.s("aim"))?.let { a -> Lnk("For the goal: ${a.s("name")}", Modifier.padding(horizontal = 12.dp)) { see = null; nav.go("aim", a.id) } }

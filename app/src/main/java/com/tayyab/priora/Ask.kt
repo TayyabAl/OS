@@ -33,13 +33,13 @@ object AskAll {
         db.bigs.forEach { b -> add("calendar-heart", b.title, listOf("Date: " + day(b.date)), "Life", "dates") }; db.since.filter { !it.secret }.forEach { s -> add("history", s.title, listOf(s.log.maxOrNull()?.let { "Last time: " + day(dayOf(it).toString()) }), "Life", "sinceone", s.id) }
         db.recs.forEach { r -> add("mic", r.title, listOf(r.script), "Studio", "rec", r.id) }; db.meals.filter { it.day == LocalDate.now().toString() }.ifEmpty { null }?.let { l -> add("utensils", "Calories today", listOf("${l.sumOf { it.kcal }} of what you ate: " + l.joinToString(", ") { it.name }), "Calories", "food") }
         Calc.Forms.forEach { add(it.icon, it.name, listOf(it.group), "Calculator", "calcone", it.id) }
-        return o }
+        return o.filter { Cards.free(it.go, m, lockOn) } }
     /** A question about today is counted, not searched. */
     fun now(db: Db, q: String, lockOn: Boolean, d: LocalDate = LocalDate.now()): Now? { val w = q.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.toSet(); val m = db.more; fun any(vararg s: String) = s.any { it in w }
         val today = any("aaj", "aj", "today"); val kal = any("kal", "tomorrow"); val x = if (kal) d.plusDays(1) else d; val say = if (kal) "tomorrow" else "today"
         if (any("dawai", "dawa", "medicine", "medicines", "medication", "tablet") && !(lockOn && m.medLock)) { val l = Health.doses(m.meds, x); return if (m.meds.isEmpty()) null else Now(if (l.isEmpty()) "No medicine $say" else "Medicines $say", l.joinToString("\n") { (t, k) -> clock(t) + "  " + k.name + if (Health.key(x, t) in k.took) ", taken" else "" }, "meds") }
-        if (any("grocery", "groceries", "sauda", "soda", "kharidna", "khareedna", "buy")) { val l = db.shop.filter { !it.done }; return if (l.isEmpty()) null else Now("${plural(l.size, "thing")} to buy", l.take(15).joinToString(", ") { it.t }, "grocery") }
-        if (any("bill", "bills")) { val l = m.items.filter { it.kind == "bill" && !it.on("paid") }; return if (l.isEmpty()) null else Now("${plural(l.size, "bill")} not paid", l.joinToString("\n") { Items.title(it) + if (it.n("sum") > 0) ", " + money(it.n("sum")) else "" }, "bills") }
+        if (any("grocery", "groceries", "sauda", "soda", "kharidna", "khareedna", "buy") && Cards.free("grocery", m, lockOn)) { val l = db.shop.filter { !it.done }; return if (l.isEmpty()) null else Now("${plural(l.size, "thing")} to buy", l.take(15).joinToString(", ") { it.t }, "grocery") }
+        if (any("bill", "bills") && Cards.free("bills", m, lockOn)) { val l = m.items.filter { it.kind == "bill" && !it.on("paid") }; return if (l.isEmpty()) null else Now("${plural(l.size, "bill")} not paid", l.joinToString("\n") { Items.title(it) + if (it.n("sum") > 0) ", " + money(it.n("sum")) else "" }, "bills") }
         if ((today || kal) && w.size <= 7 && (any("kaam", "kam", "karna", "task", "tasks", "do", "plan", "kya", "kia", "meeting") || w.size == 1)) { val l = db.tasks.filter { !it.hist && !it.done && it.kind != "grocery" && (it.due == x.toString() || !kal && it.day == x.toString()) }.sortedBy { it.time ?: "99" }; return Now(if (l.isEmpty()) "Nothing planned $say" else "${plural(l.size, "task")} $say", l.take(12).joinToString("\n") { (it.time?.let { t -> clock(t) + "  " } ?: "") + it.t }, if (kal) "calendar" else "home") }
         return null }
 }

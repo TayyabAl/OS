@@ -70,7 +70,7 @@ up; for n in Strategy Horizon Valley Study Grove Summit; do dump; if ! grep -q "
 adb shell cmd uimode night yes; sleep 2; tap "Home"; shot 28-dark; adb shell cmd uimode night no; sleep 2
 tap "You and settings"; tap "Theme"; tap "Emerald theme"; tap "More"; up; tap "Claude"; see "API token"; shot 29-claude; back
 # a PIN: set, asked for after a full stop, wrong one refused, right one opens
-up; up; up; up; tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; back; up; up; tap "Backup"; see "Daily copies"; back; up; up; tap "Settings"; up; see "Keep ringing"; back
+up; up; up; up; tap "App lock"; tap "Set a PIN"; for d in 2 5 8 0 2 5 8 0; do tap "$d"; done; see "Change PIN"; tap "Set a card PIN"; for d in 1 3 7 9 1 3 7 9; do tap "$d"; done; see "Change card PIN"; shot 95-pins; tap "Choose the cards"; tap "Loans"; tap "Done"; see "Loans"; back; up; tap "Loans"; see "Enter your card PIN"; for d in 2 5 8 0; do tap "$d"; done; see "Wrong PIN"; for d in 1 3 7 9; do tap "$d"; done; shot 96-loans; back; up; up; tap "Backup"; see "Daily copies"; back; up; up; tap "Settings"; up; see "Keep ringing"; back
 adb shell am force-stop $P; sleep 1; adb shell am start -W -n $P/.MainActivity >/dev/null; see "Enter your PIN"; for d in 1 1 1 1; do tap "$d"; done; see "Wrong PIN"
 for d in 2 5 8 0; do tap "$d"; done; see "My Day"
 tap "Calendar"; tap "Day"; tap "Next day"; up; see "Ali ko call"; tap "Ali ko call"; see "Ask about the price"; shot 29b-task; up; up; see "Find his number"; see "Photo or file"; shot 29c-subtasks; back
