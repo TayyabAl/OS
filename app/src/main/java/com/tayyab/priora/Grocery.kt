@@ -5,9 +5,11 @@ import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,20 +40,30 @@ object Shop {
         "Rice, flour and pulses" to "🍚 rice,chawal,basmati;🌾 flour,atta,aata,maida,besan,suji;🥣 porridge;🌾 semolina,gram flour,cornflour;🫘 moong lentils,maash lentils,gram lentils,red lentils,white beans,red beans,lentils,daal,dal,daalein,beans,lobia,chana,channa,chickpeas,rajma;🍝 pasta,spaghetti,macaroni;🍜 noodles;🥣 oats,cereal,cornflakes,daliya",
         "Spices, oil and sauces" to "🫙 oil,tel,ghee,olive oil,cooking oil;🧂 salt,namak;🧂 spice,spices,masala,haldi,turmeric,zeera,cumin,black pepper,kali mirch,garam masala,elaichi,laung;🍬 sugar,cheeni,chini,shakar,gur;🍯 honey,shehad,shahad;🍅 ketchup,sauce,tomato paste,soy sauce;🥫 mayo,mayonnaise,vinegar,sirka,pickle,achar,jam,peanut butter",
         "Drinks" to "🍵 tea,chai,green tea,chai patti,patti;☕ coffee,nescafe;💧 water,pani;🧃 juice,squash,sharbat;🥤 cola,coke,pepsi,sprite,soft drink,cold drink,drink,drinks",
-        "Snacks" to "🍪 biscuit,biscuits,cookies,cookie;🥔 chips,crisps,lays,nimko;🍫 chocolate,chocolates;🍬 candy,sweets,mithai,toffee;🥜 nuts,peanuts,almonds,badam,kaju,cashews,pista,walnuts,akhrot,moongphali;🍿 popcorn",
+        "Snacks" to "🍪 biscuit,biscuits,cookies,cookie;🥔 chips,crisps,lays,nimko;🍫 chocolate,chocolates;🍬 candy,sweets,mithai,toffee;🍿 popcorn",
+        "Dry fruit" to "🥜 nuts,dry fruit,dry fruits,peanuts,almonds,almond,badam,kaju,cashews,pista,pistachios,walnuts,akhrot,moongphali;🌰 dried figs,anjeer,raisins,kishmish,khubani,dried apricots,pine nuts,chilgozay,coconut,nariyal",
         "Frozen" to "🍨 ice cream,icecream;🧊 ice,frozen",
-        "House and cleaning" to "🧼 soap,sabun,dish soap;🧴 dishwash,vim,bleach,cleaner,surface cleaner,harpic;🧺 detergent,surf,washing powder;🧻 tissue,tissues,toilet paper,kitchen roll;🧽 sponge,scrubber;🗑️ garbage bags,trash bags,shopper;🔋 battery,batteries,cells;💡 bulb,bulbs;🕯️ candles,matchbox,machis",
-        "Personal care" to "🧴 shampoo,lotion,conditioner,face wash,sunscreen,cream for skin;🪥 toothpaste,toothbrush;🪒 razor,razors,shaving foam;🧴 perfume,deodorant;💊 medicine,dawai,panadol,vitamins;🧷 pads,sanitary pads",
+        "House and cleaning" to "🧼 soap,sabun,dish soap;🧴 dishwash,vim,bleach,cleaner,surface cleaner;🧺 detergent,surf,washing powder;🧻 tissue,tissues,toilet paper,kitchen roll;🧽 sponge,scrubber;🗑️ garbage bags,trash bags,shopper;🔋 battery,batteries,cells;💡 bulb,bulbs;🕯️ candles,matchbox,machis",
+        "Personal care" to "🧴 shampoo,lotion,conditioner,face wash,sunscreen,cream for skin;🪥 toothpaste,toothbrush;🪒 razor,razors,shaving foam;🧴 perfume,deodorant;💊 medicine,dawai,panadol,vitamins",
+        "Bathroom" to "🚿 body wash,shower gel,loofah,bath soap;🪣 bucket,mug,lota,balti;🧻 toilet roll;🧽 toilet brush,toilet cleaner,bathroom cleaner,harpic;🧴 hand wash,handwash,air freshener,phenyl;🧖 towel,towels,tolia,bath mat",
+        "For her" to "💄 lipstick,lip gloss,lip balm,makeup,make up,foundation,mascara,eyeliner,kajal,blush,nail polish,makeup remover;🧴 women perfume,ladies perfume,body mist,face cream,hair removing cream,wax;🧷 pads,sanitary pads;👜 bra,bras,underwear,undergarments,nightwear,night suit,handbag;🧣 dupatta,scarf,hijab,abaya,stockings;💍 bangles,choorian,earrings,mehndi,hair pins,hair band",
         "Baby and pets" to "🍼 diapers,diaper,pampers,baby milk,wipes,cerelac;🐱 cat food,dog food,bird food",
     )
     /** What a house buys again and again: the English name and the one used at the shop. */
     val greens = listOf("Potatoes" to "Aloo", "Onions" to "Pyaz", "Tomatoes" to "Tamatar", "Green chillies" to "Hari mirch", "Garlic" to "Lehsan", "Ginger" to "Adrak", "Coriander" to "Dhania", "Mint" to "Podina", "Lemons" to "Limu", "Cucumber" to "Kheera", "Carrots" to "Gajar", "Peas" to "Matar", "Cauliflower" to "Gobi", "Cabbage" to "Band gobi", "Spinach" to "Palak", "Okra" to "Bhindi", "Eggplant" to "Baingan", "Capsicum" to "Shimla mirch", "Bottle gourd" to "Lauki", "Ridge gourd" to "Tori", "Bitter gourd" to "Karela", "Apple gourd" to "Tinday", "Radish" to "Mooli", "Turnips" to "Shaljam", "Fenugreek" to "Methi", "Mustard greens" to "Sarson", "Bananas" to "Kela", "Apples" to "Saib", "Oranges" to "Malta")
     val staples = listOf("Flour" to "Atta", "Rice" to "Chawal", "Ghee" to "Ghee", "Oil" to "Tel", "Sugar" to "Cheeni", "Salt" to "Namak", "Tea" to "Chai patti", "Milk" to "Doodh", "Eggs" to "Anday", "Yogurt" to "Dahi", "Moong lentils" to "Daal moong", "Maash lentils" to "Daal maash", "Gram lentils" to "Daal chana", "Red lentils" to "Daal masoor", "Chickpeas" to "Cholay", "Red beans" to "Rajma", "White beans" to "Lobia", "Gram flour" to "Besan", "Semolina" to "Suji", "Fine flour" to "Maida", "Red chilli" to "Lal mirch", "Turmeric" to "Haldi", "Cumin" to "Zeera", "Black pepper" to "Kali mirch", "Garam masala" to "Garam masala", "Ketchup" to "Ketchup", "Pickle" to "Achar", "Honey" to "Shehad", "Bread" to "Double roti", "Biscuits" to "Biscuit", "Dish soap" to "Bartan ka soap", "Detergent" to "Surf", "Soap" to "Sabun", "Tissues" to "Tissue")
+    val meats = listOf("Chicken" to "Murghi", "Boneless chicken" to "Chicken", "Beef" to "Gosht", "Mutton" to "Bakra", "Beef mince" to "Qeema", "Fish" to "Machli", "Nuggets" to "Nuggets", "Kebab" to "Kabab", "Sausages" to "Sausages")
+    val spice = listOf("Salt" to "Namak", "Red chilli" to "Lal mirch", "Turmeric" to "Haldi", "Cumin" to "Zeera", "Coriander powder" to "Dhania powder", "Black pepper" to "Kali mirch", "Garam masala" to "Garam masala", "Cardamom" to "Elaichi", "Cloves" to "Laung", "Biryani masala" to "Biryani masala", "Karahi masala" to "Karahi masala", "Ketchup" to "Ketchup", "Pickle" to "Achar")
+    val dry = listOf("Almonds" to "Badam", "Cashews" to "Kaju", "Pistachios" to "Pista", "Walnuts" to "Akhrot", "Peanuts" to "Moongphali", "Raisins" to "Kishmish", "Dried figs" to "Anjeer", "Dried apricots" to "Khubani", "Pine nuts" to "Chilgozay", "Dates" to "Khajoor", "Coconut" to "Nariyal")
+    val bath = listOf("Bath soap" to "Sabun", "Shampoo" to "Shampoo", "Toothpaste" to "Toothpaste", "Toothbrush" to "Toothbrush", "Hand wash" to "Hand wash", "Body wash" to "Body wash", "Towel" to "Tolia", "Toilet cleaner" to "Harpic", "Toilet paper" to "Tissue", "Toilet brush" to "Brush", "Bucket" to "Balti", "Mug" to "Lota", "Air freshener" to "Khushbu", "Razors" to "Razor")
+    val hers = listOf("Women perfume" to "Perfume", "Lipstick" to "Lipstick", "Lip balm" to "Lip balm", "Makeup" to "Makeup", "Kajal" to "Kajal", "Nail polish" to "Nail polish", "Face cream" to "Cream", "Bra" to "Bra", "Undergarments" to "Undergarments", "Nightwear" to "Night suit", "Sanitary pads" to "Pads", "Hair pins" to "Clips", "Bangles" to "Choorian", "Mehndi" to "Mehndi", "Dupatta" to "Dupatta", "Handbag" to "Bag")
+    /** The quick lists, each under its own name. */
+    val quick = linkedMapOf("Vegetables" to greens, "Staples" to staples, "Meat" to meats, "Masala" to spice, "Dry fruit" to dry, "Bathroom" to bath, "For her" to hers)
     class Price(val name: String, val now: Double, val before: Double, val amount: String, val all: List<Double>)
     /** What things cost the last time and the time before, for the same amount. */
     fun prices(l: List<Task>): List<Price> = l.filter { it.done && it.price > 0 && !it.sample }.groupBy { name(it).lowercase() }.values.map { x -> val s = x.sortedBy { it.doneAt }; val z = s.last(); val same = s.filter { amount(it).equals(amount(z), true) }; Price(name(z), z.price, same.dropLast(1).lastOrNull()?.price ?: 0.0, amount(z), same.map { it.price }.takeLast(10)) }.sortedBy { it.name }
     val aisles = words.map { it.first } + "Other"
-    private val tints = listOf(0xFF4CAF6D, 0xFF5AA9E6, 0xFFE5735C, 0xFFD9A05B, 0xFFC9A227, 0xFFE08A2E, 0xFF3FB6B2, 0xFFB57BDC, 0xFF6CB8E8, 0xFF5C8DF0, 0xFFE77FAE, 0xFFF0B84B, 0xFF9A9AA0)
+    private val tints = listOf(0xFF4CAF6D, 0xFF5AA9E6, 0xFFE5735C, 0xFFD9A05B, 0xFFC9A227, 0xFFE08A2E, 0xFF3FB6B2, 0xFFB57BDC, 0xFFA9713B, 0xFF6CB8E8, 0xFF5C8DF0, 0xFFE77FAE, 0xFF3FA7C9, 0xFFD9406A, 0xFFF0B84B, 0xFF9A9AA0)
     fun tint(aisle: String) = Color(tints[aisles.indexOf(aisle).coerceAtLeast(0)])
     private class Known(val aisle: String, val pic: String)
     private val known = HashMap<String, Known>().apply { words.forEach { (a, l) -> l.split(";").forEach { g -> val (pic, names) = g.split(" ", limit = 2); names.split(",").forEach { n -> put(n, Known(a, pic)) } } } }
@@ -112,8 +124,8 @@ object Shop {
             Column(Modifier.weight(1f)) { Txt("In the cart", 13.sp, c = pal.mut); Txt(Shop.rs(inCart), 19.sp, FontWeight.SemiBold) }
             Column(Modifier.weight(1f)) { Txt("All together", 13.sp, c = pal.mut); Txt(Shop.rs(total), 19.sp, FontWeight.SemiBold, if (over) (if (pal.dark) Color(0xFFFF7A70) else Prio[0]) else pal.ink) }
             Column(horizontalAlignment = Alignment.End) { Txt("Budget", 13.sp, c = pal.mut); Txt(if (db.shopMax > 0) Shop.rs(db.shopMax) else "Set", 15.sp, FontWeight.SemiBold, pal.ac) } }
-        var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("List") }; Tabs4(listOf("List", "Vegetables", "Staples", "Prices"), tab, Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) { tab = it }
-        if (tab == "Vegetables" || tab == "Staples") { key(tab) { QuickGrid(if (tab == "Vegetables") Shop.greens else Shop.staples, Modifier.weight(1f), pad) }; return@Column }; if (tab == "Prices") { PriceList(Modifier.weight(1f), pad); return@Column }
+        var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("List") }; Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 8.dp), Arrangement.spacedBy(8.dp)) { (listOf("List") + Shop.quick.keys + "Prices").forEach { n -> Chip(n, n == tab) { tab = n } } }
+        if (tab in Shop.quick) { key(tab) { QuickGrid(Shop.quick.getValue(tab), Modifier.weight(1f), pad) }; return@Column }; if (tab == "Prices") { PriceList(Modifier.weight(1f), pad); return@Column }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = pad.calculateBottomPadding())) {
             if (all > 0) item("bar") { Box(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp).fillMaxWidth().height(6.dp).background(pal.card, RoundedCornerShape(3.dp))) { Box(Modifier.fillMaxWidth(cart.size / all.toFloat()).fillMaxHeight().background(Gold, RoundedCornerShape(3.dp))) } }
             item("often") { val l = Shop.often(); if (l.isNotEmpty()) Column { Txt("Often bought", 14.sp, c = pal.onWall.copy(alpha = .8f), m = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp))

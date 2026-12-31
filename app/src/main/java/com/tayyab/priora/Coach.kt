@@ -102,11 +102,11 @@ object Coach {
     fun due(i: Item, step: String): LocalDate { val l = Aims.steps(i); val n = l.indexOf(step).coerceAtLeast(0); val a = Aims.from(i); val d = ChronoUnit.DAYS.between(a, Aims.by(i)); return a.plusDays(d * (n + 1) / l.size.coerceAtLeast(1)) }
     /** The step as a task: soon enough to keep moving, never further away than a week. */
     fun day(i: Item, step: String, now: LocalDate, first: Boolean) = if (first) now else minOf(maxOf(due(i, step), now.plusDays(1)), now.plusDays(7))
-    fun start(name: String, plan: Plan, by: LocalDate, now: LocalDate, coach: Boolean) = Item(Store.id(), "aim", mapOf("name" to name.trim(), "area" to plan.area, "from" to now.toString(), "by" to by.toString(), "steps" to plan.steps.joinToString("\n") { it.first }, "coach" to if (coach) "1" else "").filterValues { it.isNotEmpty() }, at = System.currentTimeMillis())
+    fun start(name: String, plan: Plan, by: LocalDate, now: LocalDate, coach: Boolean) = Item(java.util.UUID.randomUUID().toString(), "aim", mapOf("name" to name.trim(), "area" to plan.area, "from" to now.toString(), "by" to by.toString(), "steps" to plan.steps.joinToString("\n") { it.first }, "coach" to if (coach) "1" else "").filterValues { it.isNotEmpty() }, at = System.currentTimeMillis())
     /** What has to change after a tick on My Day or on the goal: the goal, and the task that is new. */
     fun follow(db: Db, now: LocalDate): Pair<Item, Task?>? { for (i in Aims.all(db)) { if (!i.on("coach") || !on(i)) continue; val id = i.s("task"); val step = i.s("tstep"); val t = db.tasks.firstOrNull { it.id == id }
             if (id.isNotEmpty() && t != null && t.done && step in left(i)) return Aims.flip(i, step, now).put("task", "") to null
-            if (id.isEmpty() || step !in left(i)) { val n = next(i) ?: if (id.isEmpty()) continue else return i.put("task", "").put("tstep", "") to null; if (id.isEmpty() && step == n) continue; val x = Task(Store.id(), n, note = "Goal: ${i.s("name")}" + hint(n).let { if (it.isEmpty()) "" else "\n$it" }, p = 1, due = day(i, n, now, Aims.ok(i).isEmpty()).toString(), at = System.currentTimeMillis()); return i.put("task", x.id).put("tstep", n) to x } }
+            if (id.isEmpty() || step !in left(i)) { val n = next(i) ?: if (id.isEmpty()) continue else return i.put("task", "").put("tstep", "") to null; if (id.isEmpty() && step == n) continue; val x = Task(java.util.UUID.randomUUID().toString(), n, note = "Goal: ${i.s("name")}" + hint(n).let { if (it.isEmpty()) "" else "\n$it" }, p = 1, due = day(i, n, now, Aims.ok(i).isEmpty()).toString(), at = System.currentTimeMillis()); return i.put("task", x.id).put("tstep", n) to x } }
         return null }
     fun run() { var n = 0; while (n++ < 12) { val (i, t) = follow(Store.db, LocalDate.now()) ?: return; Items.save(i); if (t != null) Store.add(t) } }
     /** A tick on the goal also ticks the task. */
@@ -154,7 +154,7 @@ object Songs { class Album(val name: String, val sub: String, val color: Long, v
         a("Naat", "Hamd and naat", 0xFF0F8A5F, "Qasida Burda Sharif;Tu Kuja Man Kuja;Faslon Ko Takalluf;Meetha Meetha Hai Mere Muhammad Ka Naam/Junaid Jamshed;Mera Dil Badal De/Junaid Jamshed;Muhammad Ka Roza/Junaid Jamshed"))
     fun make(x: Album) { val n = Lists.make(x.name, false); val t = System.currentTimeMillis(); more { m -> m.copy(items = m.items + x.songs.filter { s -> m.items.none { it.kind == "tune" && it.s("list") == n && it.s("title") == s.first } }.mapIndexed { k, (a, b) -> Item(Store.id(), "tune", mapOf("title" to a, "by" to b, "list" to n).filterValues { it.isNotEmpty() }, at = t + k) }) } }
     /** The link, or a search for the name. */
-    fun url(i: Item) = i.s("link").ifEmpty { "https://www.youtube.com/results?search_query=" + Uri.encode(listOf(i.s("title"), i.s("by")).filter { it.isNotEmpty() }.joinToString(" ")) }
+    fun url(i: Item) = i.s("link").ifEmpty { "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(listOf(i.s("title"), i.s("by")).filter { it.isNotEmpty() }.joinToString(" "), "UTF-8") }
     fun color(n: String) = Albums.firstOrNull { it.name == n }?.color ?: listOf(0xFFE5486B, 0xFF3569F0, 0xFF12A56A, 0xFFF08A00, 0xFF8E6BFF, 0xFF12A5A0)[Math.floorMod(n.hashCode(), 6)]
     const val FAV = "My favourites" }
 /** An album as a cover. */
