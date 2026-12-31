@@ -147,7 +147,7 @@ object Items { fun of(k: String, m: Extra = Store.db.more) = m.items.filter { it
     /** The record goes, and with it all that belongs to it. */
     fun delete(i: Item) { val gone = Store.db.more.items.filter { it.id == i.id || it.s("ref") == i.id }; more { m -> m.copy(items = m.items - gone.toSet()) }; Store.toast = Store.Toast("Deleted") { more { m -> m.copy(items = m.items + gone.filter { g -> m.items.none { it.id == g.id } }) } } }
     fun new(k: String, vararg v: Pair<String, String>) = Item("", k, v.toMap())
-    fun title(i: Item): String { val f = Kinds2[i.kind]?.f?.firstOrNull() ?: return ""; return (if (f.type == Is.DATE) i.d(f.k)?.let { fmt(it, "d MMM yyyy") } ?: "" else i.s(f.k)).ifEmpty { Kinds2[i.kind]?.name ?: "" } }
+    fun title(i: Item): String { val f = Kinds2[i.kind]?.f?.firstOrNull() ?: return ""; return (if (f.type == Is.DATE) i.d(f.k)?.let { fmt(it, "d MMM yyyy") } ?: "" else i.s(f.k)).ifEmpty { if (i.kind == "listing") listOf(listOf(i.s("size"), i.s("type").lowercase()).filter { it.isNotEmpty() }.joinToString(" "), i.s("bld").ifEmpty { i.s("soc") }).filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() } else "" }.ifEmpty { Kinds2[i.kind]?.name ?: "" } }
 
     // ---- rent ----
     fun dueDay(i: Item, m: YearMonth): LocalDate = m.atDay((i.n("day").toInt().takeIf { it > 0 } ?: 1).coerceIn(1, m.lengthOfMonth()))
