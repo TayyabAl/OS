@@ -121,7 +121,8 @@ class Pdf(s: String) { private val fd = ParcelFileDescriptor.open(Att.file(s), P
 /** Reads paragraphs aloud with the phone's own voice, one after the other. */
 class Teller(c: Context, val next: (Int) -> Int?, val text: (Int) -> String) { var at by mutableStateOf<Int?>(null); private var ready = false; private val main = Handler(Looper.getMainLooper()); private var run = 0
     private val t: TextToSpeech = TextToSpeech(c.applicationContext) { ok -> main.post { ready = ok == TextToSpeech.SUCCESS; if (!ready) { at = null; Store.toast = Store.Toast("This phone has no reading voice. Install Speech Services by Google") } else at?.let(::say) } }
-    init { t.setOnUtteranceProgressListener(object : UtteranceProgressListener() { override fun onStart(id: String?) {}; override fun onDone(id: String?) = over(id); @Deprecated("") override fun onError(id: String?) = over(id) }) }
+    init { t.setOnUtteranceProgressListener(object : UtteranceProgressListener() { override fun onStart(id: String?) {}; override fun onDone(id: String?) = over(id)
+        @Deprecated("") override fun onError(id: String?) = over(id) }) }
     private fun over(id: String?) { main.post { val i = at; if (i != null && id == "$run-end") { val n = next(i); if (n == null) at = null else say(n) } } }
     fun say(i: Int) { at = i; if (!ready) return; run++; val s = text(i); val l = if (s.any { it in '\u0600'..'\u06ff' }) Locale("ur", "PK") else Locale.ENGLISH; if (t.setLanguage(l) < 0) { stop(); Store.toast = Store.Toast(if (l.language == "ur") "Add the Urdu voice in the phone's text-to-speech settings" else "The voice for this language is not installed"); return }
         val parts = s.chunked(3500).ifEmpty { listOf(" ") }; parts.forEachIndexed { k, p -> t.speak(p, if (k == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, if (k == parts.lastIndex) "$run-end" else "$run-$k") } }

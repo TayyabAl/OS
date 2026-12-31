@@ -83,8 +83,10 @@ object Shop {
             else { val now = System.currentTimeMillis(); Store.add(Task(Store.id(), n, q, kind = "grocery", rem = null, at = now, order = now + new, price = if (p > 0) p else last(n)?.takeIf { amount(it).equals(q, true) }?.price ?: 0.0)); new++ } }
         if (same.isNotEmpty() && new == 0) Store.toast = Store.Toast("${same.joinToString(", ")} ${if (same.size == 1) "is" else "are"} already on the list") }
     /** Claude may write the amount into the name, so both places are looked at. */
-    fun name(t: Task) = split(t.t).first; fun amount(t: Task) = t.note.ifEmpty { split(t.t).second }
-    fun open() = Store.db.shop.filter { !it.done }; fun cart() = Store.db.shop.filter { it.done && it.doneAt > Store.db.cartAt }.sortedByDescending { it.doneAt }
+    fun name(t: Task) = split(t.t).first
+        fun amount(t: Task) = t.note.ifEmpty { split(t.t).second }
+    fun open() = Store.db.shop.filter { !it.done }
+        fun cart() = Store.db.shop.filter { it.done && it.doneAt > Store.db.cartAt }.sortedByDescending { it.doneAt }
     fun take(id: String) { val now = System.currentTimeMillis(); Store.edit(listOf(Sync.cmd("item_close", JSONObject().put("id", id)))) { d -> d.copy(tasks = d.tasks.map { if (it.id == id) it.copy(done = true, doneAt = now) else it }) } }
     fun empty() { val was = Store.db.cartAt; Store.edit { it.copy(cartAt = System.currentTimeMillis()) }; Store.toast = Store.Toast("Cart emptied") { Store.edit { it.copy(cartAt = was) } } }
     private val start = listOf("Milk", "Eggs", "Bread", "Tea", "Sugar", "Rice", "Atta", "Potatoes", "Onions", "Tomatoes", "Chicken", "Yogurt", "Oil", "Bananas")

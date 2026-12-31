@@ -65,7 +65,8 @@ object Calm { class Breath(val name: String, val why: String, val steps: List<Pa
     /** Which step it is at a second, how many seconds are left in it, and how wide the circle is. */
     fun at(b: Breath, ms: Long): Triple<String, Int, Float> { val all = b.steps.sumOf { it.second } * 1000L; var t = ms % all; b.steps.forEachIndexed { i, (n, s) -> val d = s * 1000L; if (t < d) { val p = t / d.toFloat(); val prev = b.steps.getOrNull(i - 1)?.first; return Triple(n.trim(), ((d - t + 999) / 1000).toInt(), when (n) { "Breathe in" -> p; "Breathe out" -> 1 - p; "Hold" -> if (prev == "Breathe in") 1f else 0f; else -> 0f }) }; t -= d }; return Triple("", 0, 0f) }
     val Moods = listOf("Bad", "Low", "Okay", "Good", "Great"); val Stretch = listOf("Neck" to "Ear slowly to the shoulder, 15 seconds each side.", "Shoulders" to "Lift them to the ears, let them fall. Ten times.", "Chest" to "Hands together behind the back, chest forward.", "Back" to "Sitting, turn slowly to one side, then the other.", "Legs" to "Stand on one leg, hold the other foot behind you. Hold on to a wall.", "Calves" to "Hands on the wall, one leg back, heel on the floor.")
-    fun id(d: LocalDate) = "mood/$d"; fun day(d: LocalDate, m: Extra) = m.items.firstOrNull { it.id == id(d) }
+    fun id(d: LocalDate) = "mood/$d"
+        fun day(d: LocalDate, m: Extra) = m.items.firstOrNull { it.id == id(d) }
     fun put(d: LocalDate, k: String, x: String) = more { m -> val o = day(d, m) ?: Item(id(d), "mood", mapOf("date" to d.toString()), at = System.currentTimeMillis()); m.copy(items = m.items.filter { it.id != o.id } + o.put(k, x)) }
     /** Minutes between going to bed and getting up. */
     fun slept(i: Item): Int? { val a = i.s("bed").ifEmpty { return null }; val b = i.s("up").ifEmpty { return null }; val n = ChronoUnit.MINUTES.between(LocalTime.parse(a), LocalTime.parse(b)).toInt(); return if (n < 0) n + 1440 else n }

@@ -52,7 +52,8 @@ import java.time.YearMonth
 object Trade {
     private val body = listOf("Doors, bonnet and boot close evenly", "No fresh paint smell or paint on rubber", "No rust under the mats and in the boot", "Chassis number matches the book", "Engine or motor number matches the book"); private val road = listOf("Brakes stop it straight", "Goes straight without the hands", "No knocking over bumps", "Lights, horn and signals work", "Tyres worn evenly"); private val paper = listOf("Seller's CNIC matches the owner", "Excise record checked", "CPLC or police record checked", "Token tax paid", "Biometric transfer possible")
     fun checks(i: Item): List<Pair<String, List<String>>> = listOf(if (ev(i)) "Battery and motor" to listOf("Full charge shows the full range", "Range tried on a real road", "Battery not swollen or hot after a ride", "Charger is the original one", "Battery warranty card is there", "Motor quiet on a slope", "Display shows no fault") else "Engine" to listOf("Starts cold without trouble", "No blue or white smoke", "No oil leak below", "Even sound, no knocking", "Oil cap clean, no milky oil", "Temperature stays normal", "Compression tested"), "Body" to body, "On the road" to road, "Papers" to paper)
-    fun ev(i: Item) = i.s("type").startsWith("Electric"); fun icon(i: Item) = when (i.s("type")) { "Car", "Electric car" -> "car"; else -> "bike" }
+    fun ev(i: Item) = i.s("type").startsWith("Electric")
+        fun icon(i: Item) = when (i.s("type")) { "Car", "Electric car" -> "car"; else -> "bike" }
     fun costs(i: Item, l: List<Item>) = l.filter { it.kind == "autocost" && it.s("ref") == i.id }.sumOf { it.n("cost") }
     /** What was earned, or what would be at the asked price. */
     fun profit(i: Item, l: List<Item>): Double? { val s = if (i.s("state") == "Sold") i.n("sold") else i.n("sell"); return if (i.n("buy") <= 0 || s <= 0) null else s - i.n("buy") - costs(i, l) }

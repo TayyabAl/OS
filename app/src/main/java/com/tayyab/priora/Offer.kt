@@ -93,8 +93,9 @@ object Offer {
 /** Sends the pictures and the words with the two links. The own number is asked once. */
 @Composable fun SendOffer(i: Item, close: () -> Unit) { val c = LocalContext.current; val me = Store.db.contact.phone; var ask by remember { mutableStateOf(Items.digits(me).length < 9) }; val cl = Items.of("client").filter { it.s("phone").isNotEmpty() && it.s("stage") !in listOf("Closed", "Lost") }.sortedByDescending { Property.fit(it, i).first }
     if (ask) { AskName("Your WhatsApp number", "Clients answer to this number, such as 0300 1234567", { ask = false }, me) { s -> if (Items.digits(s).length >= 9) Store.edit { it.copy(contact = it.contact.copy(phone = s.trim())) } }; return }
-    val msg = Offer.message(i, me); val n = i.files.count(Att::isPicture)
+    val pdf = rememberBrochure(); val msg = Offer.message(i, me); val n = i.files.count(Att::isPicture)
     Sheet("Send ${i.s("code")}", close) { Option("Pictures and details", false, "images", sub = if (n == 0) "No pictures yet" else "${plural(minOf(n, 6), "picture")}. If WhatsApp leaves the words out, paste them: they are copied") { close(); sendCard(c, msg, i.files) }
+        Option("Brochure as PDF", false, "file-text", sub = "Pictures, facts and your number on one page") { pdf(listOf(i)) }
         Option("Only the words with both links", false, "send", sub = "Like it, or tell what you need") { close(); sendCard(c, msg, emptyList()) }
-        if (cl.isNotEmpty()) Txt("Straight to a client, words only", 14.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, top = 10.dp)); cl.take(8).forEach { x -> val f = Property.fit(x, i).first; Option(x.s("name"), false, "user", sub = if (f > 0) "$f% fits" else null) { close(); whatsapp(c, x.s("phone"), msg) } }
+        if (cl.isNotEmpty()) Txt("Straight to a client, words only", 14.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, top = 10.dp)); cl.take(8).forEach { x -> val f = Property.fit(x, i).first; Option(x.s("name"), false, "user", sub = if (f > 0) "$f% fits" else null) { close(); whatsapp(c, x.s("phone"), msg); Estate.sent(x.id, i) } }
         Txt("The owner, his number and the flat number are never in the message.", 14.sp, c = pal.mut, m = Modifier.padding(horizontal = 20.dp, vertical = 12.dp), lh = 19.sp) } }

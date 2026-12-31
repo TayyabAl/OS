@@ -56,5 +56,7 @@ import java.time.YearMonth
 @Composable fun TwiceCard() { val g = remember(Store.db.tasks) { Sync.twice(Store.db.tasks) }; var open by remember { mutableStateOf(false) }; if (open) TwiceSheet { open = false }; if (g.isNotEmpty()) Card { Row(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 7.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Ico("copy", 21.dp, Prio[1]); Column(Modifier.weight(1f)) { Txt("${plural(g.size, "task")} there twice", 16.sp, FontWeight.SemiBold); Txt("Look at them and remove the copies", 14.sp, c = pal.mut) }; Ico("chevron-right", 18.dp, pal.mut) } } }
 
 /** Ticks on events of the phone's calendar. They live only here, the calendar itself is not changed. */
-object Seen { fun key(e: Event) = "${e.t}~${e.start}"; private const val ID = "events"; fun all(m: Extra) = m.items.firstOrNull { it.id == ID }?.s("list").orEmpty().split("\n")
-    fun has(e: Event) = key(e) in all(Store.db.more); fun flip(e: Event) = more { m -> val k = key(e); val o = all(m).filter { it.isNotEmpty() }; m.copy(items = m.items.filter { it.id != ID } + Item(ID, "events", mapOf("list" to (if (k in o) o - k else (o + k).takeLast(400)).joinToString("\n")))) } }
+object Seen { fun key(e: Event) = "${e.t}~${e.start}"
+        private const val ID = "events"; fun all(m: Extra) = m.items.firstOrNull { it.id == ID }?.s("list").orEmpty().split("\n")
+    fun has(e: Event) = key(e) in all(Store.db.more)
+        fun flip(e: Event) = more { m -> val k = key(e); val o = all(m).filter { it.isNotEmpty() }; m.copy(items = m.items.filter { it.id != ID } + Item(ID, "events", mapOf("list" to (if (k in o) o - k else (o + k).takeLast(400)).joinToString("\n")))) } }

@@ -53,13 +53,17 @@ import java.time.YearMonth
 data class Entry(val day: String, val n: Double = 0.0, val t: String = "")
 /** A record of any kind. What it holds is written in [Kinds2]. */
 data class Item(val id: String, val kind: String, val v: Map<String, String> = emptyMap(), val files: List<String> = emptyList(), val log: List<Entry> = emptyList(), val at: Long = 0) {
-    fun s(k: String) = v[k].orEmpty(); fun n(k: String) = v[k]?.toDoubleOrNull() ?: 0.0; fun d(k: String): LocalDate? = v[k]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }; fun l(k: String) = v[k].orEmpty().split("|").filter { it.isNotEmpty() }; fun on(k: String) = v[k] == "1"
+    fun s(k: String) = v[k].orEmpty()
+        fun n(k: String) = v[k]?.toDoubleOrNull() ?: 0.0
+        fun d(k: String): LocalDate? = v[k]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        fun l(k: String) = v[k].orEmpty().split("|").filter { it.isNotEmpty() }
+        fun on(k: String) = v[k] == "1"
     fun put(k: String, x: String) = copy(v = if (x.isEmpty()) v - k else v + (k to x)) }
 enum class Is { TEXT, LONG, NUM, MONEY, DATE, PICK, MANY, STARS, WHO, YES, PHONE, TIME }
 /** [show] leaves a question out when it makes no sense for this record. */
 class F(val k: String, val label: String, val type: Is = Is.TEXT, val of: List<String> = emptyList(), val show: (Item) -> Boolean = { true })
 /** What a kind of record is called, where it lives, and what is asked. The first field is its title. */
-class Kind2(val name: String, val icon: String, val go: String, val f: List<F>, val files: Boolean = false, val secret: Boolean = false)
+class Kind2(val name: String, val icon: String, val go: String, val f: List<F>, val files: Boolean = false, val secret: Boolean = false, /** Asked only behind "More details". */ val extra: List<String> = emptyList())
 
 val PropTypes = listOf("House", "Plot", "Flat", "Portion", "Shop", "Office"); val SaleSteps = listOf("Lead", "Meeting", "Quotation", "Order", "Payment", "Delivery"); val DealSteps = listOf("Talk", "Visit", "Token", "Transfer", "Done"); val AutoTypes = listOf("Car", "Bike", "Scooty", "Electric scooty", "Electric bike", "Electric car")
 private val ev = { i: Item -> i.s("type").startsWith("Electric") }; private val fuel = { i: Item -> !i.s("type").startsWith("Electric") }
@@ -113,8 +117,8 @@ val Kinds2: Map<String, Kind2> = mapOf(
     "quit" to Kind2("Stopped", "cigarette-off", "men", listOf(F("name", "What did you stop?"), F("date", "Since", Is.DATE), F("cost", "It cost a day", Is.MONEY)), secret = true),
     "solo" to Kind2("Private log", "lock", "men", listOf(F("date", "Day", Is.DATE), F("time", "Time", Is.TIME), F("type", "Kind", Is.PICK, listOf("Self", "Together")), F("note", "Note", Is.LONG)), secret = true),
     // Property business
-    "client" to Kind2("Client", "user", "client", listOf(F("name", "Name"), F("phone", "Phone", Is.PHONE), F("want", "Wants to", Is.PICK, listOf("Buy", "Rent", "Sell", "Let out")), F("type", "What", Is.PICK, PropTypes), F("max", "Budget up to", Is.MONEY), F("sizes", "Size", Is.MANY, Marlas), F("areas", "Areas, with commas between, such as G-13, Faisal Town"), F("stage", "Where it stands", Is.PICK, listOf("New", "Hot", "Thinking", "Closed", "Lost")), F("next", "Call again on", Is.DATE), F("note", "Note", Is.LONG))),
-    "listing" to Kind2("Property", "building-2", "listing", listOf(F("title", "Title, such as 5 marla house, Block B"), F("for", "For", Is.PICK, listOf("Sale", "Rent")), F("type", "What", Is.PICK, PropTypes), F("soc", "Society or sector"), F("block", "Block or phase"), F("bld", "Building, plaza or street"), F("floor", "Floor"), F("no", "Flat or house number, only for you"), F("size", "Size", Is.PICK, Marlas), F("price", "Demand", Is.MONEY), F("rooms", "Bedrooms", Is.NUM), F("has", "Has", Is.MANY, listOf("Corner", "Park facing", "Main boulevard", "Gas", "Electricity", "Water", "Possession", "Basement", "Furnished")), F("owner", "Owner or dealer"), F("phone", "Phone", Is.PHONE), F("state", "State", Is.PICK, listOf("Available", "Token", "Closed")), F("note", "Note", Is.LONG)), true),
+    "client" to Kind2("Client", "user", "client", listOf(F("name", "Name"), F("phone", "Phone", Is.PHONE), F("want", "Wants to", Is.PICK, listOf("Buy", "Rent", "Sell", "Let out")), F("type", "What", Is.PICK, PropTypes), F("max", "Budget up to", Is.MONEY), F("sizes", "Size", Is.MANY, Marlas), F("areas", "Areas, with commas between, such as G-13, Faisal Town"), F("stage", "Where it stands", Is.PICK, listOf("New", "Hot", "Thinking", "Closed", "Lost")), F("next", "Call again on", Is.DATE), F("note", "Note", Is.LONG)), extra = listOf("stage", "next", "note")),
+    "listing" to Kind2("Property", "building-2", "listing", listOf(F("title", "Title, such as 5 marla house, Block B"), F("for", "For", Is.PICK, listOf("Sale", "Rent")), F("type", "What", Is.PICK, PropTypes), F("soc", "Society or sector"), F("block", "Block or phase"), F("bld", "Building, plaza or street"), F("floor", "Floor"), F("no", "Flat or house number, only for you"), F("size", "Size", Is.PICK, Marlas), F("price", "Demand", Is.MONEY), F("rooms", "Bedrooms", Is.NUM), F("has", "Has", Is.MANY, listOf("Corner", "Park facing", "Main boulevard", "Gas", "Electricity", "Water", "Possession", "Basement", "Furnished")), F("owner", "Owner or dealer"), F("phone", "Phone", Is.PHONE), F("state", "State", Is.PICK, listOf("Available", "Token", "Closed")), F("note", "Note", Is.LONG)), true, extra = listOf("block", "rooms", "has", "owner", "phone", "state", "note")),
     "deal" to Kind2("Deal", "handshake", "house", listOf(F("name", "Deal"), F("stage", "Stage", Is.PICK, DealSteps + "Lost"), F("price", "Agreed price", Is.MONEY), F("pct", "Commission, percent", Is.NUM), F("got", "Commission received", Is.MONEY), F("token", "Token paid", Is.MONEY), F("date", "Next step on", Is.DATE), F("note", "Note", Is.LONG)), true),
     "block" to Kind2("Block", "layout-grid", "society", listOf(F("name", "Block"), F("known", "Known for"), F("sizes", "Plot sizes", Is.MANY, Marlas), F("state", "State", Is.PICK, listOf("Developed", "Under development", "Planned")), F("stars", "Your rating", Is.STARS), F("note", "Note", Is.LONG)), true),
     // Cars, bikes and scooties to buy and sell
@@ -141,7 +145,8 @@ val Kinds2: Map<String, Kind2> = mapOf(
     "hike" to Kind2("Hike", "mountain", "hike", listOf(F("name", "Name of the hike"), F("note", "How was it?", Is.LONG)), true),
     "mood" to Kind2("Mood", "smile", "calm", listOf(F("date", "Day", Is.DATE)), secret = true))
 
-object Items { fun of(k: String, m: Extra = Store.db.more) = m.items.filter { it.kind == k }; fun find(id: String) = Store.db.more.items.firstOrNull { it.id == id }
+object Items { fun of(k: String, m: Extra = Store.db.more) = m.items.filter { it.kind == k }
+        fun find(id: String) = Store.db.more.items.firstOrNull { it.id == id }
     fun save(i: Item) = more { m -> m.copy(items = if (m.items.any { it.id == i.id }) m.items.map { if (it.id == i.id) i else it } else m.items + i) }
     fun change(id: String, f: (Item) -> Item) = more { m -> m.copy(items = m.items.map { if (it.id == id) f(it) else it }) }
     /** The record goes, and with it all that belongs to it. */
@@ -218,9 +223,9 @@ fun phone(c: Context, n: String) { runCatching { c.startActivity(Intent(Intent.A
 
 @Composable private fun Label(s: String) = Txt(s, 14.sp, c = pal.mut, m = Modifier.padding(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 3.dp))
 /** One form for every kind of record. Fields in [hide] are filled in by the page it was opened from. */
-@Composable fun EditItem(i: Item, close: () -> Unit, hide: List<String> = emptyList(), saved: (Item) -> Unit = {}) { val k = Kinds2[i.kind] ?: return; val old = i.id.isNotEmpty(); var x by remember { mutableStateOf(i) }; var pick by remember { mutableStateOf("") }; val c = LocalContext.current; val sc = rememberCoroutineScope()
+@Composable fun EditItem(i: Item, close: () -> Unit, hide: List<String> = emptyList(), saved: (Item) -> Unit = {}) { val k = Kinds2[i.kind] ?: return; val old = i.id.isNotEmpty(); var all by remember { mutableStateOf(k.extra.isEmpty()) }; var x by remember { mutableStateOf(i) }; var pick by remember { mutableStateOf("") }; val c = LocalContext.current; val sc = rememberCoroutineScope()
     val where = if (i.kind in listOf("board", "dish", "stay", "park", "listing", "trail", "dealer")) rememberPlace { a, b -> x = x.put("geo", "$a,$b") } else null
-    Sheet(if (i.kind == "diet") "Diet, ${i.s("for").lowercase().replaceFirstChar(Char::uppercase)}" else if (old) Items.title(i) else "New ${k.name.lowercase()}", { close(); val need = k.f.first().k; if (x != i && (need in hide || x.s(need).isNotBlank())) { val n = x.copy(id = i.id.ifEmpty { Store.id() }, at = if (old) i.at else System.currentTimeMillis()); Store.toast = Store.Toast("Closed without saving", "Save it") { Items.save(n) } } }) { k.f.filter { it.k !in hide && it.show(x) }.forEach { f -> val v = x.s(f.k); val put = { s: String -> x = x.put(f.k, s) }; val side = Modifier.padding(horizontal = 20.dp)
+    Sheet(if (i.kind == "diet") "Diet, ${i.s("for").lowercase().replaceFirstChar(Char::uppercase)}" else if (old) Items.title(i) else "New ${k.name.lowercase()}", { close(); val need = k.f.first().k; if (x != i && (need in hide || x.s(need).isNotBlank())) { val n = x.copy(id = i.id.ifEmpty { Store.id() }, at = if (old) i.at else System.currentTimeMillis()); Store.toast = Store.Toast("Closed without saving", "Save it") { Items.save(n) } } }) { k.f.filter { it.k !in hide && it.show(x) && (all || it.k !in k.extra || i.s(it.k).isNotEmpty()) }.forEach { f -> val v = x.s(f.k); val put = { s: String -> x = x.put(f.k, s) }; val side = Modifier.padding(horizontal = 20.dp)
         when (f.type) {
             Is.TEXT, Is.LONG -> { if (v.isNotEmpty()) Label(f.label) else Spacer(Modifier.height(8.dp)); Field(v, put, f.label, side, one = f.type == Is.TEXT) }
             Is.PHONE -> { if (v.isNotEmpty()) Label(f.label) else Spacer(Modifier.height(8.dp)); Field(v, put, f.label, side, opt = KeyboardOptions(keyboardType = KeyboardType.Phone)) }
@@ -231,7 +236,8 @@ fun phone(c: Context, n: String) { runCatching { c.startActivity(Intent(Intent.A
             Is.STARS -> { Label(f.label); Row(Modifier.padding(horizontal = 12.dp)) { Stars(x.n(f.k).toInt(), 28.dp) { put(if (it == 0) "" else "$it") } } }
             Is.WHO -> { val p = Store.db.more.people; if (p.isNotEmpty()) { Label(f.label); FlowRow(side, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { p.forEach { o -> Chip("${o.icon} ${o.name}", v == o.id) { put(if (v == o.id) "" else o.id) } } } } }
             Is.YES -> Row(side.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) { Txt(f.label, 16.sp, m = Modifier.weight(1f)); Onoff(v == "1") { put(if (it) "1" else "") } } } }
-        if (where != null) Option(if (x.s("geo").isEmpty()) "Use the place I am at now" else "Place saved", false, "map-pin", sub = if (x.s("geo").isEmpty()) "Your location is read once" else "Tap to read it again") { where() }
+        if (!all) Lnk("More details", Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { all = true }
+        if (where != null && all) Option(if (x.s("geo").isEmpty()) "Use the place I am at now" else "Place saved", false, "map-pin", sub = if (x.s("geo").isEmpty()) "Your location is read once" else "Tap to read it again") { where() }
         if (k.files) Files(x.files, { x = x.copy(files = it) }, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         Row(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) { if (old) Btn2("Delete", c = Prio[0]) { close(); Items.delete(i) }; val need = k.f.first(); Btn("Save", Modifier.weight(1f), need.k in hide || x.s(need.k).isNotBlank()) { val n = x.copy(id = i.id.ifEmpty { Store.id() }, v = x.v.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }, at = if (old) i.at else System.currentTimeMillis()); Items.save(n); close(); saved(n) } } }
     k.f.firstOrNull { it.k == pick }?.let { f -> if (f.type == Is.DATE) PickDate(x.d(f.k), { pick = "" }) { x = x.put(f.k, it?.toString() ?: "") } else PickTime(x.s(f.k).ifEmpty { null }?.let(LocalTime::parse), { pick = "" }) { x = x.put(f.k, it?.toString()?.take(5) ?: "") } } }

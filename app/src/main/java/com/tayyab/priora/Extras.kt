@@ -39,7 +39,8 @@ import java.util.UUID
 object Att {
     private const val MAX = 25L * 1024 * 1024
     private val dir get() = File(Store.app.filesDir, "att").apply { mkdirs() }
-    fun file(s: String) = File(dir, s.substringBefore('|')); fun name(s: String) = s.substringAfter('|')
+    fun file(s: String) = File(dir, s.substringBefore('|'))
+        fun name(s: String) = s.substringAfter('|')
     fun uri(c: Context, f: File): Uri = FileProvider.getUriForFile(c, "${c.packageName}.files", f)
     fun all(): List<File> { val used = used(); return dir.listFiles().orEmpty().filter { it.name in used } }
     fun fresh(ext: String) = UUID.randomUUID().toString() + "." + ext
