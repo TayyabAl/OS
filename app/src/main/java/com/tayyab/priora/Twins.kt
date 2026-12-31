@@ -62,8 +62,8 @@ object Twins { class One(val id: String, val title: String, val tabs: List<Pair<
     /** Favourites follow their part. A card that was hidden comes back when something in it was in use. */
     fun tidy(x: Extra): Extra { val kids = Olds.filter { it.value.up != it.key }.entries.groupBy({ it.value.up }, { it.key }); val back = kids.filter { (p, l) -> p in x.hidden && l.any { it !in x.hidden } }.keys
         return x.copy(favs = x.favs.map(::up).distinct(), hidden = x.hidden.filter { it !in back && (it !in Olds || it == "counters") }) } }
-val Counter = Part("counters", "Counters", "hash", 0xFF3569F0, "Every day")
-fun partOf(id: String): Part? = Parts.firstOrNull { it.id == id } ?: Counter.takeIf { it.id == id }
+val CounterCard = Part("counters", "Counters", "hash", 0xFF3569F0, "Every day")
+fun partOf(id: String): Part? = Parts.firstOrNull { it.id == id } ?: CounterCard.takeIf { it.id == id }
 val LocalPlace = staticCompositionLocalOf<Pair<Nav, String>?> { null }
 
 /** The tabs of parts that belong together, under the title. */
