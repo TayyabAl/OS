@@ -16,7 +16,7 @@ f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4
 look n-home; f more; look m-1; adb shell input swipe 360 1150 360 450 300; sleep 2; look m-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look m-3
 for g in ask hub frames books learn food meals taste cleaning laundry helpers trips stays memories market reputation life ways medical listing:l1 men; do go $g; done
 FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
-f ask; tap "Customer kehta hai mehnga hai"; look a-ask; FR; f frames; tap "Psychology of buying"; look a-group; tap "Loss aversion"; look a-loss; adb shell input keyevent 4; sleep 2; look a-back; FR
+f ask; tap "Customer kehta hai mehnga hai"; look a-ask; FR; f frames; tap "Pricing"; look a-group; tap "Skimming"; look a-loss; adb shell input keyevent 4; sleep 2; look a-back; FR
 f food; tap "I ate it"; look a-ate; tap "Meal plan"; look a-plan; adb shell input keyevent 4; sleep 2; look a-out; FR
 f medical; tap "Not taken, Vitamin D 9:00 AM"; look a-taken; tap "Add a medicine"; look a-new; adb shell input keyevent 4; sleep 1; tap "Doctor"; look a-doctor; tap "Readings"; look a-read; FR
 f listing:l1; adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'P-1 pasand hai. Kab dekh sakte hain? Mujhe yeh chahiye: teen kamre wala flat jis mein parking ho aur park qareeb ho, bachon ke school ke paas, aur jaldi chahiye kyun ke hamara purana ghar January mein khali karna hai, is liye jald batayen shukriya bohat bohat' >/dev/null 2>&1"; sleep 4; tap "Answer of a property client"; tap "Bilal"; look a-likes; tap "Set the visit"; look a-visit; FR
