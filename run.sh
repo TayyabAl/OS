@@ -12,16 +12,14 @@ adb shell appops set $P android:get_usage_stats allow; adb shell appops set $P S
 put new; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; look n-start
 go() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; look n-$1; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-3; }
 tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F "\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'); [ -n "$XY" ] && t $XY 4 || echo "CRASH no $1"; }
-for g in plist:Naats scan frames listing:l1 listing:l2; do go $g; done
 f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
-f frame:fr; t 360 420 3; look d-box; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
-adb push pic.png /sdcard/Pictures/pic.png >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/pic.png >/dev/null; sleep 4; ID=$(adb shell content query --uri content://media/external/images/media --projection _id | grep -o '_id=[0-9]*' | tail -1 | cut -d= -f2); echo "FINE picture $ID"
-adb shell pm grant $P android.permission.READ_EXTERNAL_STORAGE; adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$ID --grant-read-uri-permission >/dev/null 2>&1; sleep 5; look d-share; tap "P-1  7 marla flat, Sky Plaza"; look d-shared; FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }; FR
-adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'P-1 pasand nahi. Mujhe yeh chahiye:
-Area: G-13
-Size: 7 marla
-Budget: 2 crore' >/dev/null 2>&1"; sleep 4; look d-text; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "Answer of|Send" | cut -c1-200
-tap "Answer of a property client"; look d-reply; tap "Bilal"; look d-client; FR
-f listing:l1; tap "Send"; look d-send; adb shell ls -la $F/att; tap "Pictures and details"; look d-sent; FR; sleep 2
-f frame:fr; tap "PDF"; sleep 2; look d-pdf; FR; f frame:labelingeffect; tap "PDF"; sleep 2; adb shell input keyevent 4; adb pull /data/data/$P/cache/share shots/pdfs; ls shots/pdfs
+look n-home; f more; look m-1; adb shell input swipe 360 1150 360 450 300; sleep 2; look m-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look m-3
+for g in ask hub frames books learn food meals taste cleaning laundry helpers trips stays memories market reputation life ways medical listing:l1 men; do go $g; done
+FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
+f ask; tap "Customer kehta hai mehnga hai"; look a-ask; FR; f frames; tap "Psychology of buying"; look a-group; tap "Loss aversion"; look a-loss; adb shell input keyevent 4; sleep 2; look a-back; FR
+f food; tap "I ate it"; look a-ate; tap "Meal plan"; look a-plan; adb shell input keyevent 4; sleep 2; look a-out; FR
+f medical; tap "Not taken, Vitamin D 9:00 AM"; look a-taken; tap "Add a medicine"; look a-new; adb shell input keyevent 4; sleep 1; tap "Doctor"; look a-doctor; tap "Readings"; look a-read; FR
+f listing:l1; adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'P-1 pasand hai. Kab dekh sakte hain? Mujhe yeh chahiye: teen kamre wala flat jis mein parking ho aur park qareeb ho, bachon ke school ke paas, aur jaldi chahiye kyun ke hamara purana ghar January mein khali karna hai, is liye jald batayen shukriya bohat bohat' >/dev/null 2>&1"; sleep 4; tap "Answer of a property client"; tap "Bilal"; look a-likes; tap "Set the visit"; look a-visit; FR
+f trips; tap "Hunza"; look a-trip; tap "Bookings"; look a-book; tap "Photos"; look a-photos; FR
+f more; tap "Search everything"; look a-find; adb shell input text medication; sleep 3; look a-found
 [ $BAD = 0 ] && echo "ALL FINE"; exit $BAD

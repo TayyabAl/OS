@@ -34,6 +34,9 @@ if kind=='new':
     items+=[I('mp','plist',name='Naats'),I('mt','tune',title='Tajdar-e-haram',list='Naats',link='https://youtu.be/abcdefghijk'),I('b1','branch',[L(day(-20),52),L(day(-2),61)],name='Bani branch'),I('sc','scan',title='Shop papers',text='Some text'),
       I('fr','frame',name='Branch plan March',f='eisenhowermatrix',b0='Answer the two bad reviews',b1='Learn SQL joins, train the new man'),I('l1','listing',title='',for_='Sale',type='Flat',soc='G-13',bld='Sky Plaza',floor='3',no='Flat 12',size='7 marla',price=18500000,rooms=3,owner='Aslam',phone='03001112223',state='Available'),I('l2','listing',for_='Sale',type='House',soc='Faisal Town',block='Block B',size='5 marla',price=21000000,state='Available'),
       I('cl1','client',name='Bilal',phone='03339998887',want='Buy',type='Flat',max=20000000,stage='New')]; o['contact']=dict(name='Tayyab',phone='03330000000',email='',web='')
+    items+=[I('w1','wash',date=day(-2),back=day(0),n=6,what='Shirts'),I('st','stay',name='Hunza View',city='Hunza',price=7500),I('meal/'+day(0),'meal',B='Paratha and omelette',L='Chicken biryani',D='Something of my own'),I('of1','offer',brand='Haier',product='LED 43',old=80000,price=60000,from_=day(-3),place='Billboard')] #v343
+    M=o['more']; M['favs']=['meals','grocery','counters','reputation','notes']; M['hidden']=['trips','car']; M['people']=[dict(id='me',name='Tayyab')]
+    M['meds']=[dict(id='m1',who='me',name='Vitamin D',dose='1 tablet',times=['09:00','21:00'],stock=6,on=True),dict(id='m2',who='me',name='Paracetamol',times=[],on=True)]; o['trips']=[dict(id='t1',name='Hunza',**{'from':day(20),'to':day(24)})]
     o['memos']=[dict(id='n1',title='Wazifa rules',body='Read it 100 times.\nThen drink water.',at=now*1000)]
     o['focus']=dict(phase='Focus',end=(now+1500)*1000,left=0,round=1,task='z9',work=25,rest=5,long=15,rounds=4)
 if kind=='up': o['cals']=['901']; T[0:0]=[]
