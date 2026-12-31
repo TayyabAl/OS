@@ -53,7 +53,7 @@ object Calc { class In(val k: String, val label: String, val start: String = "",
     /** What was typed. Nothing typed counts as 0. */
     class V(private val m: Map<String, String>) { fun n(k: String) = m[k].orEmpty().replace(",", "").toDoubleOrNull() ?: 0.0
         fun s(k: String) = m[k].orEmpty() }
-    private fun f(d: Double, n: Int = 2): String = if (d.isNaN() || d.isInfinite()) "–" else "%,.${n}f".format(java.util.Locale.ROOT, d).let { if ('.' in it) it.trimEnd('0').trimEnd('.') else it }.let { if (it == "-0") "0" else it }
+    private fun f(d: Double, n: Int = 2): String = if (d.isNaN() || d.isInfinite()) "–" else "%,.${n}f".format(java.util.Locale.ENGLISH, d).let { if ('.' in it) it.trimEnd('0').trimEnd('.') else it }.let { if (it == "-0") "0" else it }
     fun num(d: Double, n: Int = 2) = f(d, n)
         private fun rs(d: Double) = if (d.isNaN() || d.isInfinite()) "–" else (if (d < -.5) "-" else "") + "Rs " + f(kotlin.math.abs(Math.round(d).toDouble()), 0)
         private fun pc(d: Double, n: Int = 1) = f(d, n).let { if (it == "–") it else "$it%" }

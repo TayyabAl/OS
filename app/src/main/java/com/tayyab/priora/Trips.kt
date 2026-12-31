@@ -35,7 +35,7 @@ import java.time.temporal.ChronoUnit
 private val Packing = listOf("ID card", "Tickets", "Cash and cards", "Phone charger", "Power bank", "Medicines", "Clothes for each day", "Warm jacket", "Shoes", "Toothbrush and paste", "Towel", "Prayer mat", "Water bottle", "Snacks")
 private val Booking = listOf("Transport", "Hotel or guest house", "Leave from work", "Fuel and tyre check")
 private fun trip(id: String, f: (Trip) -> Trip) = Store.edit { d -> d.copy(trips = d.trips.map { if (it.id == id) f(it) else it }) }
-private fun rs(d: Double) = "Rs %,.0f".format(java.util.Locale.ROOT, d)
+private fun rs(d: Double) = money(d)
 private fun span(t: Trip): String { val a = LocalDate.parse(t.from); val b = LocalDate.parse(t.to); return if (a == b) fmt(a, "d MMM yyyy") else fmt(a, if (a.year == b.year) "d MMM" else "d MMM yyyy") + " to " + fmt(b, "d MMM yyyy") }
 
 @Composable fun TripsPage(nav: Nav, pad: PaddingValues) { var new by remember { mutableStateOf(false) }; if (new) EditTrip(null, { new = false }) { nav.go("trip", it) }; val now = LocalDate.now(); val l = Store.db.trips.sortedWith(compareBy({ it.to < now.toString() }, { it.from }))

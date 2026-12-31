@@ -60,4 +60,4 @@ fun extraOf(o: JSONObject?): Extra = if (o == null) Extra() else Extra(o.all("hu
 
 /** Change the parts that came with version 2.2. */
 fun more(f: (Extra) -> Extra) = Store.edit { it.copy(more = f(it.more)) }
-fun money(d: Double) = "Rs %,.0f".format(java.util.Locale.ROOT, d)
+fun money(d: Double) = "Rs %,.0f".format(java.util.Locale.ENGLISH, d)

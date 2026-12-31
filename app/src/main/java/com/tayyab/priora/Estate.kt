@@ -59,7 +59,7 @@ object Estate {
     fun matches(l: List<Item>): List<Match> { val p = listings(l); return clients(l).flatMap { c -> p.mapNotNull { x -> val f = Property.fit(c, x); if (f.first < 60 || x.s("code").let { it.isNotEmpty() && (it in c.l("sent") || it in c.l("liked")) }) null else Match(c, x, f.first, f.second.joinToString(", ")) } }.sortedByDescending { it.fit + if (it.client.s("stage") == "Hot") 5 else 0 } }
     class Do(val item: Item, val title: String, val sub: String, val late: Boolean)
     fun today(l: List<Item>, now: LocalDate): List<Do> { val soon = now.plusDays(1); val p = listings(l).associateBy { it.s("code") }
-        return clients(l).filter { c -> c.d("next")?.let { it <= now } == true }.map { Do(it, "Call ${it.s("name")}", if (it.d("next") == now) "Today" else "Since ${dayName(it.d("next")!!)}", it.d("next")!! < now) } +
+        return clients(l).filter { c -> c.d("next")?.let { it <= now } == true }.map { Do(it, "Call ${it.s("name")}", if (it.d("next") == now) "Today" else "Since ${dayIn(it.d("next")!!)}", it.d("next")!! < now) } +
             l.filter { it.kind == "deal" && it.s("stage") !in listOf("Done", "Lost") && it.d("date")?.let { d -> d <= soon } == true }.map { Do(it, it.s("name"), it.s("stage") + ", " + dayName(it.d("date")!!).lowercase(), it.d("date")!! < now) } +
             clients(l).filter { c -> c.l("liked").any { it in p } && l.none { it.kind == "deal" && it.s("client") == c.id } }.map { c -> Do(c, "${c.s("name")} likes ${c.l("liked").filter { it in p }.joinToString(", ")}", "Set the visit or start a deal", false) } }
     /** Remembers that a client has seen a property, so that it is not offered twice. */
