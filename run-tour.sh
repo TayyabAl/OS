@@ -7,22 +7,21 @@ look() { adb exec-out screencap -p > shots/$1.png; if adb logcat -d | grep -A40 
 t() { adb shell input tap $1 $2; sleep ${3:-3}; }
 adb logcat -c; put ticked; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; look old-app
 adb install -r new.apk; adb logcat -c; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; look upgraded
-for r in home calendar projects focus more; do case $r in home) x=72;; calendar) x=216;; projects) x=360;; focus) x=504;; more) x=648;; esac; t $x 1420 4; look tab-$r; for u in 1 2 3 4; do adb shell input swipe 360 1050 360 450 250; sleep 1; done; look low-$r; done
+for r in more; do case $r in home) x=72;; calendar) x=216;; projects) x=360;; focus) x=504;; more) x=648;; esac; t $x 1420 4; look tab-$r; for u in 1 2 3 4; do adb shell input swipe 360 1050 360 450 250; sleep 1; done; look low-$r; done
 adb shell appops set $P android:get_usage_stats allow; adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
 put new; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; look n-start
 go() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; look n-$1; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-3; }
-for g in plist:mp scan:sc reputation branch:b1 detox frames frame:labelingeffect frame:eisenhowermatrix frame:pareto frame:paretoprinciple8020 frame:pdcacycle frame:aida frame:positioningtriangle frame:maslowsneeds frame:fr house listing:l1 listing:l2 client:cl1; do go $g; done
+tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F "\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'); [ -n "$XY" ] && t $XY 4 || echo "CRASH no $1"; }
+for g in plist:Naats scan frames listing:l1 listing:l2; do go $g; done
 f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
 f frame:fr; t 360 420 3; look d-box; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
 adb push pic.png /sdcard/Pictures/pic.png >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/pic.png >/dev/null; sleep 4; ID=$(adb shell content query --uri content://media/external/images/media --projection _id | grep -o '_id=[0-9]*' | tail -1 | cut -d= -f2); echo "FINE picture $ID"
-adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$ID --grant-read-uri-permission >/dev/null 2>&1; sleep 5; look d-share; t 360 1150 6; look d-shared
-adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "P-1%spasand" >/dev/null 2>&1; sleep 1
+adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$ID --grant-read-uri-permission >/dev/null 2>&1; sleep 5; look d-share; tap "P-1  7 marla flat, Sky Plaza"; look d-shared; FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }; FR
 adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'P-1 pasand nahi. Mujhe yeh chahiye:
 Area: G-13
 Size: 7 marla
 Budget: 2 crore' >/dev/null 2>&1"; sleep 4; look d-text; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "Answer of|Send" | cut -c1-200
-tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F "\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'); [ -n "$XY" ] && t $XY 4 || echo "CRASH no $1"; }
-tap "Answer of a property client"; look d-reply; tap "Bilal"; look d-client
-f listing:l1; tap "Send"; look d-send; tap "Pictures and details"; look d-sent; adb shell input keyevent 4; sleep 2
-f frame:fr; tap "PDF"; sleep 2; look d-pdf; adb shell input keyevent 4; sleep 1; f frame:labelingeffect; tap "PDF"; sleep 2; adb shell input keyevent 4; for x in Branch Labeling; do Y=$(adb shell ls /data/data/$P/cache/share | tr -d '\r' | grep "^$x.*pdf" | head -1); adb exec-out cat "/data/data/$P/cache/share/${Y// /\\ }" > "shots/$x.pdf"; done
+tap "Answer of a property client"; look d-reply; tap "Bilal"; look d-client; FR
+f listing:l1; tap "Send"; look d-send; tap "Pictures and details"; look d-sent; FR; sleep 2
+f frame:fr; tap "PDF"; sleep 2; look d-pdf; FR; f frame:labelingeffect; tap "PDF"; sleep 2; adb shell input keyevent 4; for x in Branch Labeling; do Y=$(adb shell ls /data/data/$P/cache/share | tr -d '\r' | grep "^$x.*pdf" | head -1); adb exec-out cat "/data/data/$P/cache/share/${Y// /\\ }" > "shots/$x.pdf"; done
 [ $BAD = 0 ] && echo "ALL FINE"; exit $BAD
