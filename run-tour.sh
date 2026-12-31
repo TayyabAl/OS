@@ -7,24 +7,13 @@ look() { adb exec-out screencap -p > shots/$1.png; if adb logcat -d | grep -A40 
 t() { adb shell input tap $1 $2; sleep ${3:-3}; }
 adb logcat -c; put ticked; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; look old-app
 adb install -r new.apk; adb logcat -c; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 10; look upgraded
-for r in more; do case $r in home) x=72;; calendar) x=216;; projects) x=360;; focus) x=504;; more) x=648;; esac; t $x 1420 4; look tab-$r; for u in 1 2 3 4; do adb shell input swipe 360 1050 360 450 250; sleep 1; done; look low-$r; done
 adb shell appops set $P android:get_usage_stats allow; adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
 put new; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; look n-start
 go() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; look n-$1; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-3; }
 tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F "\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'); [ -n "$XY" ] && t $XY 4 || echo "CRASH no $1"; }
 f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
-look n-home; f more; look m-1; adb shell input swipe 360 1150 360 450 300; sleep 2; look m-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look m-3
-for g in aims coach playlist ask house house:Properties house:Clients house:Deals house:Areas listing:l1 client:cl1 meds medical food cleaning private family market frames; do go $g; done
 GG=1; FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
-f ask; tap "Dawai kab leni hai"; look a-ask1; FR; f ask; tap "Customer kehta hai mehnga hai"; look a-ask2; FR; f ask; tap "What do you want to know?"; adb shell input text Bilal%sbudget; sleep 4; look a-ask3; FR
-f coach; tap "What do you want to achieve?"; f coach; tap "Get married"; look a-plan; tap "Begin"; look a-goal; tap "It is hard"; look a-hard; adb shell input keyevent 4; sleep 1; tap "Done"; look a-next; FR; look a-myday; f aims; look a-aims; FR; f playlist; tap "90s songs"; look a-album; tap "Favourite"; adb shell input keyevent 4; sleep 2; look a-lists; FR
-f security; tap "Set a card PIN"; for z in 1 2; do for n in 1 2 3 4; do tap $n; done; sleep 2; done; look a-pinset; f private; for n in 1 2 3 4; do tap $n; done; sleep 2; look a-priv; tap "Us two"; look a-us; adb shell input swipe 360 1150 360 350 300; sleep 2; look a-us2; tap "Add an idea"; look a-usidea; FR; f parks; look a-parks; FR
-f whole; look a-whole; tap "Habits, 0 written"; look a-area; tap "Fajr on time"; tap "Sleep by 11"; look a-area2; tap "Done, Fajr on time"; adb shell input keyevent 4; sleep 2; look a-whole2; tap "Send as PDF"; sleep 5; look a-wpdf; FR; adb pull /data/data/$P/cache/share shots/pdfs1
-f saving; look a-save; adb shell input swipe 360 1150 360 350 300; sleep 2; look a-save2; tap "Begin"; look a-jar; FR
-f grocery; look a-groc; adb shell input swipe 650 369 100 369 300; sleep 2; look a-groc2; tap "Dry fruit"; look a-dry; FR; f security; look a-sec; tap "Set a card PIN"; look a-pin; FR
-f house; adb shell input swipe 360 1150 360 350 300; sleep 1; tap "Add a property"; look a-form; FR; f house; tap "Send to Bilal"; look a-send; FR; f listing:l1; tap "Send"; tap "Brochure as PDF"; sleep 4; look a-broch; FR; adb pull /data/data/$P/cache/share shots/pdfs
-f meds; tap "Not taken, Vitamin D 9:00 AM"; look a-taken; FR
-f more; tap "Business Hub"; look a-group; tap "Themes and wallpapers"; FR
-f trips; tap "Hunza"; look a-trip; tap "Bookings"; look a-book; tap "Photos"; look a-photos; FR
-f more; tap "Search everything"; look a-find; adb shell input text medication; sleep 3; look a-found
+pin() { for n in 1 2 3 4; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr ">" "\n" | grep -F " text=\"$n\"" | head -1 | grep -o 'bounds="[^"]*"' | tr -c "0-9\n" " " | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'); t $XY 1; done; sleep 2; }
+f security; tap "Set a card PIN"; pin; pin; look a-pinset; tap "Choose the cards"; look a-choose; FR; f private; pin; look a-priv; tap "Us two"; look a-us; tap "Write it down"; look a-usedit; tap "Save"; look a-us1; adb shell input swipe 360 1150 360 350 300; sleep 2; look a-us2; tap "Add an idea"; look a-usidea; FR; f more; tap "Search everything"; adb shell input text face; sleep 3; look a-nofind; FR
+f aims; for u in 1 2 3 4 5; do adb shell input swipe 360 1150 360 350 250; sleep 1; done; look a-aimsend; f parks; look a-parks; FR
 [ $BAD = 0 ] && echo "ALL FINE"; exit $BAD
