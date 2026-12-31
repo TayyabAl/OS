@@ -53,8 +53,9 @@ class Nav {
     var video by mutableStateOf<String?>(null)
     /** A shared text about a meeting or a client. */
     var shared by mutableStateOf<String?>(null)
-    /** What to keep, "know" or "tune", and the shared text. */
+    /** Pictures shared from another app, for a property. */
     var pics by mutableStateOf<List<android.net.Uri>>(emptyList())
+    /** What to keep, "know" or "tune", and the shared text. */
     var keep by mutableStateOf<Pair<String, String>?>(null)
     val here get() = stack.last(); val root get() = stack.first().name
     fun go(n: String, id: String = "") { if (here != Place(n, id)) stack += Place(n, id); runCatching { Used.mark(Store.app, n) } }
@@ -84,7 +85,7 @@ class MainActivity : ComponentActivity() {
     private fun take(i: Intent?) {
         if (i == null || !Store.db.welcomed) return
         i.getStringExtra("task")?.let { if (Store.task(it) != null) { nav.tab("home"); nav.go("task", it) } }
-        i.getStringExtra("go")?.let { if (it in Walls && Tabs.none { t -> t.first == it } || it == "backup") { nav.tab("home"); nav.go(it) } else nav.tab(it) }
+        i.getStringExtra("go")?.let { val to = it.substringBefore(':'); if (to in Walls && Tabs.none { t -> t.first == to } || it == "backup") { nav.tab("home"); if (':' in it) nav.go(to, it.substringAfter(':')) else nav.go(it) } else nav.tab(it) }
         if (i.action == "com.tayyab.priora.NEW") nav.add()
         if (i.action == Intent.ACTION_VIEW) i.data?.let { u -> Books.add(this, u) { id -> if (id != null) { nav.tab("more"); nav.go("books"); nav.go("read", id) } } }
         val pic = if (i.type?.startsWith("image/") == true) (if (i.action == Intent.ACTION_SEND_MULTIPLE) androidx.core.content.IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, android.net.Uri::class.java) else if (i.action == Intent.ACTION_SEND) listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, android.net.Uri::class.java)) else null).orEmpty().filter { it.scheme == "content" } else emptyList()
