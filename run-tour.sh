@@ -11,19 +11,18 @@ for r in home calendar projects focus more; do case $r in home) x=72;; calendar)
 adb shell appops set $P android:get_usage_stats allow; adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null
 put new; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; look n-start
 go() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; look n-$1; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look n-$1-3; }
-for g in aims hub calc; do go $g; done
+for g in plist:mp scan:sc reputation branch:b1 detox frames frame:labelingeffect frame:eisenhowermatrix frame:pareto frame:paretoprinciple8020 frame:pdcacycle frame:aida frame:positioningtriangle frame:maslowsneeds frame:fr house listing:l1 listing:l2 client:cl1; do go $g; done
 f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
-f aims; t 360 640 4; look d-aim; adb shell input swipe 360 1150 360 350 300; sleep 2; look d-aim-2
-f hub; t 360 270 2; adb shell input text "X5%swarranty%skitni"; sleep 3; look d-ask; adb shell input keyevent 4; sleep 1
-f calc; t 360 330 2; adb shell input text "5%slakh%sEMI%s24%smonths"; sleep 3; look d-smart; adb shell input keyevent 4; sleep 1; t 360 480 4; look d-emi; for n in 1 2 3; do adb shell input swipe 360 1150 360 350 300; sleep 2; look d-emi-$n; done
-f quote; t 360 340 4; look d-quote; adb shell input swipe 360 1150 360 350 300; sleep 2; look d-quote-2; t 540 1240 6; look d-pdf; adb shell input keyevent 4; adb shell ls -la /data/data/$P/cache/share
-adb shell am force-stop $P; adb shell "mkdir -p /data/data/$P/shared_prefs; echo '<map><boolean name=\"on\" value=\"true\"/></map>' > /data/data/$P/shared_prefs/only.xml; chown -R $OWN /data/data/$P/shared_prefs; restorecon -R /data/data/$P"
-put new; f focus; look l-focus; adb shell dumpsys activity services $P | grep -c OnlyService; adb shell pm list packages | grep -E "deskclock|chrome|youtube|calendar$|maps" | head
-adb shell monkey -p com.android.chrome -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5; look l-chrome; adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 4; look l-settings; adb shell monkey -p com.google.android.youtube -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5; look l-youtube; adb logcat -d | grep -E "Only|Bill" | head
-echo "PHASE plain"; adb shell am force-stop $P; adb shell rm -f /data/data/$P/shared_prefs/only.xml; put ticked
-mk() { timeout 25 adb shell am start -n $P/.MainActivity >/dev/null; sleep 6; timeout 240 adb shell monkey -p $P -s $1 --throttle 120 --pct-syskeys 0 --pct-appswitch 2 --ignore-security-exceptions 1000 2>&1 | grep -E "CRASH|Long Msg|Short Msg|ANR|NOT RESP|at com" | cut -c1-240; echo "monkey $1 ended ${PIPESTATUS[0]}"; timeout 20 adb exec-out screencap -p > shots/mk-$1.png; }
-mk 4; mk 5
-echo "PHASE locked"; adb shell am force-stop $P; adb shell "echo '<map><boolean name=\"on\" value=\"true\"/></map>' > /data/data/$P/shared_prefs/only.xml; chown $OWN /data/data/$P/shared_prefs/only.xml; restorecon -R /data/data/$P"; put new; mk 6; mk 7
-adb logcat -d | grep -E "FATAL|ANR in|Input dispatching|Reason:|E Priora| Only *:" | cut -c1-220 | head -20
-adb logcat -d | grep -E "ANR in|OutOfMemory|lowmemorykiller.*tayyab" | head -5
+f frame:fr; t 360 420 3; look d-box; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
+adb push pic.png /sdcard/Pictures/pic.png >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/pic.png >/dev/null; sleep 4; ID=$(adb shell content query --uri content://media/external/images/media --projection _id | grep -o '_id=[0-9]*' | tail -1 | cut -d= -f2); echo "FINE picture $ID"
+adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$ID --grant-read-uri-permission >/dev/null 2>&1; sleep 5; look d-share; t 360 1150 6; look d-shared
+adb shell am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "P-1%spasand" >/dev/null 2>&1; sleep 1
+adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'P-1 pasand nahi. Mujhe yeh chahiye:
+Area: G-13
+Size: 7 marla
+Budget: 2 crore' >/dev/null 2>&1"; sleep 4; look d-text; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "Answer of|Send" | cut -c1-200
+tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F "\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'); [ -n "$XY" ] && t $XY 4 || echo "CRASH no $1"; }
+tap "Answer of a property client"; look d-reply; tap "Bilal"; look d-client
+f listing:l1; tap "Send"; look d-send; tap "Pictures and details"; look d-sent; adb shell input keyevent 4; sleep 2
+f frame:fr; tap "PDF"; sleep 2; look d-pdf; adb shell input keyevent 4; sleep 1; f frame:labelingeffect; tap "PDF"; sleep 2; adb shell input keyevent 4; for x in Branch Labeling; do Y=$(adb shell ls /data/data/$P/cache/share | tr -d '\r' | grep "^$x.*pdf" | head -1); adb exec-out cat "/data/data/$P/cache/share/${Y// /\\ }" > "shots/$x.pdf"; done
 [ $BAD = 0 ] && echo "ALL FINE"; exit $BAD

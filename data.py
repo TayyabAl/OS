@@ -31,6 +31,9 @@ if kind=='new':
       I('t1','tune',title='Favourite naat',list='Naat',by='A channel',link='https://youtu.be/abcdefghijk'), I('t2','tune',title='Work music',list='While working',link='https://open.spotify.com/playlist/1'),
       I('c1','mycalc',name='My commission',formula='sale * 2% + 500'), I('kp','kept',name='Quotation Ahmed',form='emi',res='Every month: Rs 24,962',i_p=500000,i_r=18,i_n=24), I('q1','quote',to='Ahmed Traders',phone='03001234567',rows='ChargeX X5\t2\t250000\nInstallation\t1\t15000',less=5000,till=day(7),note='Three years warranty. Delivery in Rawalpindi and Islamabad.'),
       I('co','cost',[L(D.strftime('%Y-%m'),45000)],name='Rent'), I('vp','product',name='X8',price=400000,note='8.6 kWh, 5 years warranty')]
+    items+=[I('mp','plist',name='My naats'),I('mt','tune',title='Tajdar-e-haram',list='My naats',link='https://youtu.be/abcdefghijk'),I('b1','branch',[L(day(-20),52),L(day(-2),61)],name='Bani branch'),I('sc','scan',name='CNIC copy',text='Some text'),
+      I('fr','frame',name='Branch plan March',f='eisenhowermatrix',b0='Answer the two bad reviews',b1='Learn SQL joins, train the new man'),I('l1','listing',title='',for_='Sale',type='Flat',soc='G-13',bld='Sky Plaza',floor='3',no='Flat 12',size='7 marla',price=18500000,rooms=3,owner='Aslam',phone='03001112223',state='Available'),I('l2','listing',for_='Sale',type='House',soc='Faisal Town',block='Block B',size='5 marla',price=21000000,state='Available'),
+      I('cl1','client',name='Bilal',phone='03339998887',want='Buy',type='Flat',max=20000000,stage='New')]; o['contact']=dict(name='Tayyab',phone='03330000000',email='',web='')
     o['memos']=[dict(id='n1',title='Wazifa rules',body='Read it 100 times.\nThen drink water.',at=now*1000)]
     o['focus']=dict(phase='Focus',end=(now+1500)*1000,left=0,round=1,task='z9',work=25,rest=5,long=15,rounds=4)
 if kind=='up': o['cals']=['901']; T[0:0]=[]
