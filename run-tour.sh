@@ -18,11 +18,11 @@ for g in aims coach playlist ask house house:Properties house:Clients house:Deal
 GG=1; FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
 f ask; tap "Dawai kab leni hai"; look a-ask1; FR; f ask; tap "Customer kehta hai mehnga hai"; look a-ask2; FR; f ask; tap "What do you want to know?"; adb shell input text Bilal%sbudget; sleep 4; look a-ask3; FR
 f coach; tap "What do you want to achieve?"; f coach; tap "Get married"; look a-plan; tap "Begin"; look a-goal; tap "It is hard"; look a-hard; adb shell input keyevent 4; sleep 1; tap "Done"; look a-next; FR; look a-myday; f aims; look a-aims; FR; f playlist; tap "90s songs"; look a-album; tap "Favourite"; adb shell input keyevent 4; sleep 2; look a-lists; FR
-f private; tap "Set a PIN"; for z in 1 2; do for n in 1 2 3 4; do tap $n; done; sleep 2; done; look a-priv; tap "Us two"; look a-us; adb shell input swipe 360 1150 360 350 300; sleep 2; look a-us2; tap "Add an idea"; look a-usidea; FR; f parks; look a-parks; FR
+f security; tap "Set a card PIN"; for z in 1 2; do for n in 1 2 3 4; do tap $n; done; sleep 2; done; look a-pinset; f private; for n in 1 2 3 4; do tap $n; done; sleep 2; look a-priv; tap "Us two"; look a-us; adb shell input swipe 360 1150 360 350 300; sleep 2; look a-us2; tap "Add an idea"; look a-usidea; FR; f parks; look a-parks; FR
 f whole; look a-whole; tap "Habits, 0 written"; look a-area; tap "Fajr on time"; tap "Sleep by 11"; look a-area2; tap "Done, Fajr on time"; adb shell input keyevent 4; sleep 2; look a-whole2; tap "Send as PDF"; sleep 5; look a-wpdf; FR; adb pull /data/data/$P/cache/share shots/pdfs1
 f saving; look a-save; adb shell input swipe 360 1150 360 350 300; sleep 2; look a-save2; tap "Begin"; look a-jar; FR
-f grocery; look a-groc; adb shell input swipe 650 410 100 410 300; sleep 2; look a-groc2; tap "Dry fruit"; look a-dry; FR; f security; look a-sec; tap "Set a card PIN"; look a-pin; FR
-f house; tap "Add a property"; look a-form; FR; f house; tap "Send to Bilal"; look a-send; FR; f listing:l1; tap "Send"; tap "Brochure as PDF"; sleep 4; look a-broch; FR; adb pull /data/data/$P/cache/share shots/pdfs
+f grocery; look a-groc; adb shell input swipe 650 369 100 369 300; sleep 2; look a-groc2; tap "Dry fruit"; look a-dry; FR; f security; look a-sec; tap "Set a card PIN"; look a-pin; FR
+f house; adb shell input swipe 360 1150 360 350 300; sleep 1; tap "Add a property"; look a-form; FR; f house; tap "Send to Bilal"; look a-send; FR; f listing:l1; tap "Send"; tap "Brochure as PDF"; sleep 4; look a-broch; FR; adb pull /data/data/$P/cache/share shots/pdfs
 f meds; tap "Not taken, Vitamin D 9:00 AM"; look a-taken; FR
 f more; tap "Business Hub"; look a-group; tap "Themes and wallpapers"; FR
 f trips; tap "Hunza"; look a-trip; tap "Bookings"; look a-book; tap "Photos"; look a-photos; FR
