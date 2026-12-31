@@ -100,7 +100,7 @@ object Fame {
 
 /** When a part was last opened, on this phone only. */
 object Used { private fun sp(c: Context) = c.getSharedPreferences("used", Context.MODE_PRIVATE)
-    fun mark(c: Context, go: String) { val p = Parts.firstOrNull { it.go == go } ?: return; sp(c).edit().putLong(p.id, System.currentTimeMillis()).apply() }
+    fun mark(c: Context, go: String) { val p = Parts.firstOrNull { it.go == Twins.up(go) } ?: return; sp(c).edit().putLong(p.id, System.currentTimeMillis()).apply() }
     fun idle(ids: List<String>, last: (String) -> Long, now: Long): String? = ids.filter { now - last(it) > 30 * 86_400_000L }.minByOrNull(last)
     /** The part that was not opened for the longest time, when that is more than 30 days. Counting begins with the first look. */
     fun ask(c: Context, ids: List<String>): String? { val s = sp(c); val now = System.currentTimeMillis(); val none = ids.filter { !s.contains(it) }; if (none.isNotEmpty()) { val e = s.edit(); none.forEach { e.putLong(it, now) }; e.apply() }; return idle(ids, { s.getLong(it, now) }, now) }

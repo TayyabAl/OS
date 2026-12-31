@@ -106,10 +106,11 @@ object Painter {
 }
 
 /** The title of a page, straight on the wallpaper. */
-@Composable fun Hero(title: String, sub: String, top: androidx.compose.ui.unit.Dp, back: (() -> Unit)? = null, right: @Composable RowScope.() -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(top = top + 8.dp, bottom = 8.dp)) {
-    Row(Modifier.fillMaxWidth().padding(start = if (back != null) 6.dp else 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) { if (back != null) IcoBtn("arrow-left", "Back", pal.onWall, on = back); Txt(title, if (back != null) 26.sp else 32.sp, FontWeight.SemiBold, pal.onWall, Modifier.weight(1f), max = 1, lh = 38.sp); right() }
+@Composable fun Hero(title: String, sub: String, top: androidx.compose.ui.unit.Dp, back: (() -> Unit)? = null, right: @Composable RowScope.() -> Unit = {}) { val place = LocalPlace.current; val twin = place?.let { Twins.of(it.second) }; Column(Modifier.fillMaxWidth().padding(top = top + 8.dp, bottom = 8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = if (back != null) 6.dp else 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) { if (back != null) IcoBtn("arrow-left", "Back", pal.onWall, on = back); Txt(twin?.title ?: title, if (back != null) 26.sp else 32.sp, FontWeight.SemiBold, pal.onWall, Modifier.weight(1f), max = 1, lh = 38.sp); right() }
     if (sub.isNotEmpty()) Txt(sub, 15.sp, c = pal.onWall.copy(alpha = .8f), m = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp))
-}
+    if (twin != null) TwinTabs(twin, place.first, place.second)
+} }
 
 /** Take the user's picture in: a copy the size of a screen, how light its top is, and its strongest colour. */
 fun usePhoto(c: Context, u: Uri): Boolean = runCatching {

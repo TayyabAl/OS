@@ -60,6 +60,7 @@ object Store {
             // Never overwrite a file that could not be read: keep it beside the new one.
             Log.e("Priora", "Saved tasks could not be read", e); runCatching { file.baseFile.copyTo(File(app.filesDir, "priora-unread.json"), true) }
         }
+        if (!prefs.getBoolean("v343", false)) { db = db.copy(more = Twins.tidy(db.more)); prefs.edit().putBoolean("v343", true).apply() }
         Lock.open(); token = runCatching { prefs.getString("token", null)?.let(::unlock) }.getOrNull()
         db.memos.filter { it.trash > 0 && it.trash < System.currentTimeMillis() - 30 * 86_400_000L }.let { old -> if (old.isNotEmpty()) edit { d -> d.copy(memos = d.memos - old.toSet()) } }
         // None of these may keep the app from opening.
@@ -187,7 +188,7 @@ object Store {
         val b = runCatching { JSONObject(text).takeIf { it.has("priora") }?.let(::dbOf) }.getOrNull() ?: return false
         val have = db.tasks.map { it.id }.toSet(); val hp = db.projects.map { it.id }.toSet(); val hs = db.sections.map { it.id }.toSet()
         val say = db.tasks.filter { !it.done }.map(Sync::same).toSet(); val part = Db(b.tasks.filter { it.id !in have && (it.done || it.hist || it.parent != null || Sync.same(it) !in say) }, b.projects.filter { it.id !in hp }, b.sections.filter { it.id !in hs })
-        edit(Sync.everything(part)) { d -> d.copy(tasks = d.tasks + part.tasks, projects = d.projects + part.projects, sections = d.sections + part.sections).join(b) }
+        edit(Sync.everything(part)) { d -> d.copy(tasks = d.tasks + part.tasks, projects = d.projects + part.projects, sections = d.sections + part.sections).join(b).let { it.copy(more = Twins.tidy(it.more)) } }
         return true
     }
 
