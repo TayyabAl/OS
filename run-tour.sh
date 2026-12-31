@@ -14,12 +14,16 @@ go() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 
 tap() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F "\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'); [ -n "$XY" ] && t $XY 4 || echo "CRASH no $1"; }
 f() { adb shell am start -n $P/.MainActivity --es go $1 >/dev/null 2>&1; sleep 4; }
 look n-home; f more; look m-1; adb shell input swipe 360 1150 360 450 300; sleep 2; look m-2; adb shell input swipe 360 1150 360 350 300; sleep 2; look m-3
-for g in ask hub frames books learn food meals taste cleaning laundry helpers trips stays memories market reputation life ways medical listing:l1 men; do go $g; done
-FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
-f ask; tap "Customer kehta hai mehnga hai"; look a-ask; FR; f frames; tap "Pricing"; look a-group; tap "Skimming"; look a-loss; adb shell input keyevent 4; sleep 2; look a-back; FR
-f food; tap "I ate it"; look a-ate; tap "Meal plan"; look a-plan; adb shell input keyevent 4; sleep 2; look a-out; FR
-f medical; tap "Not taken, Vitamin D 9:00 AM"; look a-taken; tap "Add a medicine"; look a-new; adb shell input keyevent 4; sleep 1; tap "Doctor"; look a-doctor; tap "Readings"; look a-read; FR
-f listing:l1; adb shell "am start -n $P/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'P-1 pasand hai. Kab dekh sakte hain? Mujhe yeh chahiye: teen kamre wala flat jis mein parking ho aur park qareeb ho, bachon ke school ke paas, aur jaldi chahiye kyun ke hamara purana ghar January mein khali karna hai, is liye jald batayen shukriya bohat bohat' >/dev/null 2>&1"; sleep 4; tap "Answer of a property client"; tap "Bilal"; look a-likes; tap "Set the visit"; look a-visit; FR
+for g in aims coach playlist ask house house:Properties house:Clients house:Deals house:Areas listing:l1 client:cl1 meds medical food cleaning private family market frames; do go $g; done
+GG=1; FR() { adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; }
+f ask; tap "Dawai kab leni hai"; look a-ask1; FR; f ask; tap "Customer kehta hai mehnga hai"; look a-ask2; FR; f ask; tap "What do you want to know?"; adb shell input text Bilal%sbudget; sleep 4; look a-ask3; FR
+f coach; tap "What do you want to achieve?"; f coach; tap "Get married"; look a-plan; tap "Begin"; look a-goal; tap "It is hard"; look a-hard; adb shell input keyevent 4; sleep 1; tap "Done"; look a-next; FR; look a-myday; f aims; look a-aims; FR; f playlist; tap "90s songs"; look a-album; tap "Favourite"; adb shell input keyevent 4; sleep 2; look a-lists; FR
+f whole; look a-whole; tap "Habits, 0 written"; look a-area; tap "Fajr on time"; tap "Sleep by 11"; look a-area2; tap "Done, Fajr on time"; adb shell input keyevent 4; sleep 2; look a-whole2; tap "Send as PDF"; sleep 5; look a-wpdf; FR; adb pull /data/data/$P/cache/share shots/pdfs1
+f saving; look a-save; adb shell input swipe 360 1150 360 350 300; sleep 2; look a-save2; tap "Begin"; look a-jar; FR
+f grocery; look a-groc; tap "Dry fruit"; look a-dry; FR; f security; look a-sec; tap "Set a card PIN"; look a-pin; FR
+f house; tap "Add a property"; look a-form; FR; f house; tap "Send to Bilal"; look a-send; FR; f listing:l1; tap "Send"; tap "Brochure as PDF"; sleep 4; look a-broch; FR; adb pull /data/data/$P/cache/share shots/pdfs
+f meds; tap "Not taken, Vitamin D 9:00 AM"; look a-taken; FR
+f more; tap "Business Hub"; look a-group; tap "Themes and wallpapers"; FR
 f trips; tap "Hunza"; look a-trip; tap "Bookings"; look a-book; tap "Photos"; look a-photos; FR
 f more; tap "Search everything"; look a-find; adb shell input text medication; sleep 3; look a-found
 [ $BAD = 0 ] && echo "ALL FINE"; exit $BAD
