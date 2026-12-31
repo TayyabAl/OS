@@ -51,7 +51,7 @@ object Lock {
     private fun hash(pin: String, salt: ByteArray) = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(pin.toCharArray(), salt, 60_000, 256)).encoded
     fun set(pin: String) { val s = ByteArray(16).also { SecureRandom().nextBytes(it) }; p.edit().putString("salt", Base64.encodeToString(s, 2)).putString("hash", Base64.encodeToString(hash(pin, s), 2)).putInt("bad", 0).apply(); on = true }
     fun remove() { p.edit().remove("salt").remove("hash").remove("bad").remove("until").remove("finger").apply(); on = false; finger = false; shut = false }
-    fun setCard(pin: String) { val s = ByteArray(16).also { SecureRandom().nextBytes(it) }; p.edit().putString("csalt", Base64.encodeToString(s, 2)).putString("chash", Base64.encodeToString(hash(pin, s), 2)).putInt("cbad", 0).apply(); cardOn = true }
+    fun newCard(pin: String) { val s = ByteArray(16).also { SecureRandom().nextBytes(it) }; p.edit().putString("csalt", Base64.encodeToString(s, 2)).putString("chash", Base64.encodeToString(hash(pin, s), 2)).putInt("cbad", 0).apply(); cardOn = true }
     fun removeCard() { p.edit().remove("csalt").remove("chash").remove("cbad").remove("cuntil").apply(); cardOn = false; card = "" }
     fun checkCard(pin: String) = if (cardOn) test(pin, "c") else check(pin)
     fun useFinger(v: Boolean) { p.edit().putBoolean("finger", v).apply(); finger = v }
