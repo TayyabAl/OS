@@ -93,13 +93,18 @@ object Here { var name by mutableStateOf(""); private set
 
 /** Keeps the name of the area in the notifications while the user moves about. */
 class HereService : Service() { private val hear = LocationListenerCompat { l -> Here.got(applicationContext, l.latitude, l.longitude, l.accuracy.toDouble()) }
+    private var fused: com.google.android.gms.location.FusedLocationProviderClient? = null
+    private val back = object : com.google.android.gms.location.LocationCallback() { override fun onLocationResult(r: com.google.android.gms.location.LocationResult) { r.lastLocation?.let { l -> Here.got(applicationContext, l.latitude, l.longitude, l.accuracy.toDouble()) } } }
+    /** With places to watch, Google's location service saves battery by joining Wi-Fi, towers and satellites. Without it the phone's own service does the work. */
+    @android.annotation.SuppressLint("MissingPermission") private fun exact(m: LocationManager) { val gps = Watch.flag(this, "nogps").not(); runCatching { val f = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(this); fused = f; f.requestLocationUpdates(com.google.android.gms.location.LocationRequest.Builder(if (gps) com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY else com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY, if (gps) 30_000L else 60_000L).setMinUpdateIntervalMillis(15_000).setMinUpdateDistanceMeters(40f).build(), back, Looper.getMainLooper()).addOnFailureListener { android.util.Log.w("Here", it); plain(m, true) } }.onFailure { plain(m, true) } }
+    @android.annotation.SuppressLint("MissingPermission") private fun plain(m: LocationManager, sharp: Boolean) { runCatching { Here.provider(m)?.let { p -> LocationManagerCompat.requestLocationUpdates(m, p, LocationRequestCompat.Builder(if (sharp) 60_000 else 90_000).setQuality(LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY).setMinUpdateIntervalMillis(if (sharp) 30_000 else 45_000).setMinUpdateDistanceMeters(if (sharp) 40f else 250f).build(), hear, Looper.getMainLooper()) } } }
     override fun onBind(i: Intent?): IBinder? = null
     @android.annotation.SuppressLint("MissingPermission") override fun onStartCommand(i: Intent?, f: Int, n: Int): Int { Here.load(this); if (i?.action == "off") Here.keep(this, false); val m = getSystemService(LocationManager::class.java)
         try { ServiceCompat.startForeground(this, 80, note(this), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0); if (!Here.keep || !Here.may(this)) { stopSelf(); return START_NOT_STICKY }; on = true; val sharp = Spots.all(Store.db.more).isNotEmpty(); Watch.load(this)
-            LocationManagerCompat.removeUpdates(m, hear); Here.provider(m)?.let { p -> LocationManagerCompat.requestLocationUpdates(m, p, LocationRequestCompat.Builder(if (sharp) 60_000 else 90_000).setQuality(LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY).setMinUpdateIntervalMillis(if (sharp) 30_000 else 45_000).setMinUpdateDistanceMeters(if (sharp) 40f else 250f).build(), hear, Looper.getMainLooper()) }
+            LocationManagerCompat.removeUpdates(m, hear); fused?.removeLocationUpdates(back); if (sharp) exact(m) else plain(m, false)
         } catch (e: Exception) { android.util.Log.w("Here", e); stopSelf(); return START_NOT_STICKY }
         return START_STICKY }
-    @android.annotation.SuppressLint("MissingPermission") override fun onDestroy() { on = false; runCatching { LocationManagerCompat.removeUpdates(getSystemService(LocationManager::class.java), hear) }; super.onDestroy() }
+    @android.annotation.SuppressLint("MissingPermission") override fun onDestroy() { on = false; fused?.removeLocationUpdates(back); runCatching { LocationManagerCompat.removeUpdates(getSystemService(LocationManager::class.java), hear) }; super.onDestroy() }
     companion object { var on = false; private set
         fun start(c: Context) { if (!on && Here.may(c)) runCatching { c.startForegroundService(Intent(c, HereService::class.java)) } }
         fun again(c: Context) { runCatching { c.startForegroundService(Intent(c, HereService::class.java)) } }
