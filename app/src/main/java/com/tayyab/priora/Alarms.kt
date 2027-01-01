@@ -50,6 +50,7 @@ object Alarms {
             Prayer.calls(db.more.namaz, now).forEach { (at, k) -> list += at to Intent(c, AlarmReceiver::class.java).putExtra("namaz", k) } }
         if (db.reminders) { Health.calls(db.more.meds, now).forEach { (at, m, k) -> list += at to Intent(c, AlarmReceiver::class.java).putExtra("med", m.id).putExtra("dose", k) }
             db.more.visits.filter { it.next.isNotEmpty() }.forEach { v -> val d = LocalDate.parse(v.next); listOf(d.minusDays(1) to "Tomorrow", d to "Today").forEach { (x, s) -> x.atTime(9, 0).let { if (it > now && it < now.plusDays(31)) list += it to Intent(c, AlarmReceiver::class.java).putExtra("life", "Doctor's visit").putExtra("text", s + if (db.more.medHide || v.doctor.isEmpty()) "" else ", ${v.doctor}") } } } }
+        if (db.reminders) runCatching { Watch.calls(c, db, now).forEach { g -> list += g.at to Intent(c, AlarmReceiver::class.java).putExtra("life", "Leave now: ${g.title}").putExtra("text", "About ${g.min} min on the way, without the traffic").putExtra("go", "home") } }
         db.focus.takeIf { it.phase.isNotEmpty() && it.end > 0 }?.let { list += LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.end), ZoneId.systemDefault()) to Intent(c, AlarmReceiver::class.java).putExtra("focus", true) }
         val next = upcoming(db); if (next != null) list += LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(next.at + 500), ZoneId.systemDefault()) to Intent(c, AlarmReceiver::class.java).putExtra("next", true)
         runCatching { pinned(c, db, next) }
@@ -88,7 +89,7 @@ object Alarms {
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        val db = Store.db; val today = LocalDate.now()
+        Quiet.check(c); val db = Store.db; val today = LocalDate.now()
         if (i.getBooleanExtra("morning", false)) {
             val open = db.todo.filter { !it.done && it.parent == null && it.due != null }
             val all = open.filter { it.on() == today }.sortedWith(smart); val now = all.filter { !it.meets }; val meet = all.filter { it.meets }; val late = open.count { it.late() }

@@ -22,7 +22,9 @@ import java.time.LocalTime
     val top = db.todo.filter { !it.hist && (it.parent == null || Store.task(it.parent) == null || it.due != null) }.distinctBy { it.id }
     val open = top.filter { !it.done }
     val late = if (view == "Calendar" || !MyDay.on("late")) emptyList() else open.filter { it.late(now) }.sortedWith(smart)
-    val today = open.filter { !it.late(now) && (it.on(now) == now || it.day == key) }
+    // What waits for another place stands aside until the phone is there.
+    val else_ = if (Here.keep && Spots.all(db.more).isNotEmpty() && view != "Calendar") open.filter { t -> Spots.of(db.more, t)?.let { it.s("geo").isNotEmpty() && it.id !in Watch.now } == true && !t.late(now) } else emptyList(); var far by remember { mutableStateOf(false) }
+    val today = open.filter { it !in else_ || far }.filter { !it.late(now) && (it.on(now) == now || it.day == key) }
     val done = db.todo.filter { it.done && it.parent == null && dayOf(it.doneAt) == now }.sortedByDescending { it.doneAt }
     // The same event can stand in two calendars. It is shown once.
     val events = rememberEvents(now, now).distinctBy { Seen.key(it) }; val pairs = remember(events, db.tasks) { events.associateWith { MyDay.twin(it, db.todo, now) } }
@@ -48,11 +50,12 @@ import java.time.LocalTime
         if (LocalTime.now().hour >= 20 && db.evening && MyDay.on("evening") && (today.isNotEmpty() || done.isNotEmpty())) item("eve") { Card { Row(Modifier.fillMaxWidth().clickable { nav.go("review") }.padding(horizontal = 16.dp, vertical = 9.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Ico("moon", 22.dp, pal.ac); Column(Modifier.weight(1f)) { Txt("Close the day", 16.sp, FontWeight.SemiBold); Txt("See what is done and move the rest", 14.sp, c = pal.mut) }; Ico("chevron-right", 18.dp, pal.mut) } } }
         item("sample") { SampleBar() }
         val showDone = (view == "Completed" || MyDay.on("done")) && (doneT.isNotEmpty() || doneE.isNotEmpty()); val showOpen = view != "Completed"
-        if (!(showOpen && (parts.isNotEmpty() || late.isNotEmpty())) && !showDone) item("te") { Empty(if (view == "Completed") "Nothing done yet today" else if (view == "Calendar") "No events today" else "Your day is open", if (view == "Completed") "What you tick today shows up here." else if (view == "Calendar") (if (db.phoneCal) "Only the calendars you ticked are shown. Change them in the settings, Calendars to show." else "Turn on Phone calendar in the settings.") else "Tap Add a task and type it the way you would say it, such as \"Call Ali tomorrow 5pm\".") }
+        if (!(showOpen && (parts.isNotEmpty() || late.isNotEmpty() || else_.isNotEmpty())) && !showDone) item("te") { Empty(if (view == "Completed") "Nothing done yet today" else if (view == "Calendar") "No events today" else "Your day is open", if (view == "Completed") "What you tick today shows up here." else if (view == "Calendar") (if (db.phoneCal) "Only the calendars you ticked are shown. Change them in the settings, Calendars to show." else "Turn on Phone calendar in the settings.") else "Tap Add a task and type it the way you would say it, such as \"Call Ali tomorrow 5pm\".") }
         else { cap(true)
             if (showOpen) { if (late.isNotEmpty()) { item("lh") { ListHead("Overdue", late.size, Prio[0]) { Lnk("Move all to today") { val b = late.associateBy { it.id }; late.forEach { t -> Store.change(t.id) { it.copy(due = key) } }
                 Store.toast = Store.Toast("${plural(late.size, "task")} moved to today") { b.forEach { (i, o) -> Store.change(i) { it.copy(due = o.due) } } } } } }; tasks("l", late, nav, showProject = sort != "Project") }
                 parts.forEach { (h, l) -> if (h.isNotEmpty() || late.isNotEmpty()) item("h$h") { ListHead(h.ifEmpty { "Today" }, l.size) }; items(l, { it.key }) { x -> Column(Modifier.animateItem()) { if (x.t != null) Row_(x.t, nav, showDate = false, showProject = sort != "Project") else ListEvent(x.e!!, now, pairs[x.e]) } } } }
+            else_.filter { it.on(now) == now || it.day == key }.let { l -> if (showOpen && l.isNotEmpty()) item("far") { Row(Modifier.fillMaxWidth().background(pal.card).clickable { far = !far }.heightIn(min = 50.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ico("map-pin", 19.dp, pal.mut); Txt("${l.size} for " + l.mapNotNull { Spots.of(db.more, it)?.s("name") }.distinct().joinToString(", "), 15.sp, c = pal.mut, m = Modifier.weight(1f), max = 1); Txt(if (far) "Hide" else "Show", 14.sp, FontWeight.SemiBold, pal.ac) } } }
             if (showDone) { item("dh") { ListHead("Done", doneT.size + doneE.size, pal.mut) }; items(doneE, { "de" + Seen.key(it) }) { ListEvent(it, now, pairs[it]) }; tasks("d", doneT, nav, false, sort != "Project") }
             cap(false) }
     }

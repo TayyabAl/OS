@@ -104,6 +104,7 @@ object Scan {
     Shell("Scan", if (busy) "One moment" else if (l.isEmpty()) "Paper into a clean PDF" else plural(l.size, "scan"), nav, pad, { IcoBtn("camera", "New scan", pal.onWall) { scan() } }) {
         if (l.isEmpty()) first("Hold the camera over the paper", "The edges are found by themselves, shadows go. Several pages become one PDF without any watermark. The first time Google loads its scanner, that needs internet.", "Scan now") { scan() }
         else item("new") { Card { Line2("New scan", "Bill, letter, CNIC, notes", icon = "camera") { scan() } } }
+        item("sign") { Card { Line2("Sign a PDF", "Your signature, with the finger", icon = "pencil") { nav.go("sign") } } }
         items(l, { it.id }) { i -> Card(Modifier.animateItem()) { Line2(i.s("title"), "${fmt(dayOf(i.at), "d MMM yyyy")}, ${plural(i.files.size, "page")}", i.files.take(1), "file-text", right = { IcoBtn("send", "Send ${i.s("title")}", pal.mut) { out(i, 1) { Scan.send(c, it) } } }) { see = i.id } } } } }
 fun copyText(c: Context, s: String) { c.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Text", s)); Store.toast = Store.Toast("Copied") }
 private fun fmtTime() = clockText(LocalTime.now())

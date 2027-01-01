@@ -48,7 +48,7 @@ data class Sub(val id: String, val t: String = "", val note: String = "", val op
     // A choice made with a chip wins over what the text says.
     var due by remember { mutableStateOf(d.due) }; var time by remember { mutableStateOf(d.time) }; var p by remember { mutableStateOf<Int?>(null) }; var rep by remember { mutableStateOf<String?>(null) }
     var proj by remember { mutableStateOf(d.proj) }; var sec by remember { mutableStateOf(d.sec) }; var picked by remember { mutableStateOf(d.proj != null) }; var rem by remember { mutableStateOf<Int?>(0) }; var pick by remember { mutableStateOf("") }
-    var kindSet by remember { mutableStateOf(d.kind) }; var place by remember { mutableStateOf("") }; var dur by remember { mutableIntStateOf(30) }; var tags by remember { mutableStateOf(emptyList<String>()) }
+    var kindSet by remember { mutableStateOf(d.kind) }; var place by remember { mutableStateOf("") }; var spot by remember { mutableStateOf("") }; var dur by remember { mutableIntStateOf(30) }; var tags by remember { mutableStateOf(emptyList<String>()) }
     val db = Store.db; val x = remember(s, db.projects) { Parse.line(s, projects = db.projects.map { it.name }) }
     // The words "appointment" and "meeting" choose the kind, until one is tapped.
     val kind = kindSet ?: if (Regex("(?i)\\bappointment\\b").containsMatchIn(s)) "appointment" else if (Regex("(?i)\\b(meeting|event)\\b").containsMatchIn(s)) "event" else "task"; val meets = kind != "task"
@@ -61,8 +61,8 @@ data class Sub(val id: String, val t: String = "", val note: String = "", val op
         val pr = if (x.project != null) named?.id ?: if (x.project.equals("inbox", true)) null else Store.addProject(x.project, Colors.keys.elementAt(db.projects.size * 3 % 12)) else proj
         val id = Store.id(); val o = (db.tasks.maxOfOrNull { it.order } ?: 0) + 1; val at = System.currentTimeMillis()
         Store.add(Task(id, x.title, note.md().trim(), fP, pr, if (x.project == null || pr == proj) sec else null, null, (x.labels + tags).distinct(), fDue?.toString(), if (fDue != null) fTime?.toString()?.take(5) else null, fRep, dur, rem, kind = kind, place = if (meets) place else "", at = at, order = o, files = files))
-        val task = Store.task(id)!!; subs.filter { it.t.isNotBlank() }.forEachIndexed { i, b -> Store.add(Task(Store.id(), b.t.trim(), b.note.trim(), proj = task.proj, sec = task.sec, parent = id, at = at, order = i + 1L)) }
-        s = ""; note = Rich(); place = ""; subs = emptyList(); files = emptyList(); if (full) done(); Store.toast = Store.Toast("Added" + (fDue?.let { " for ${dayName(it).let { n -> if (n == "Today" || n == "Tomorrow") n.lowercase() else n }}" } ?: "")) }
+        if (spot.isNotEmpty() && !meets) Spots.set(id, spot, false); val task = Store.task(id)!!; subs.filter { it.t.isNotBlank() }.forEachIndexed { i, b -> Store.add(Task(Store.id(), b.t.trim(), b.note.trim(), proj = task.proj, sec = task.sec, parent = id, at = at, order = i + 1L)) }
+        s = ""; note = Rich(); place = ""; spot = ""; subs = emptyList(); files = emptyList(); if (full) done(); Store.toast = Store.Toast("Added" + (fDue?.let { " for ${dayName(it).let { n -> if (n == "Today" || n == "Tomorrow") n.lowercase() else n }}" } ?: "")) }
 
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(true), containerColor = pal.sheet, contentColor = pal.ink, dragHandle = null, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
         LaunchedEffect(Unit) { delay(120); runCatching { f.requestFocus() } }
@@ -84,6 +84,7 @@ data class Sub(val id: String, val t: String = "", val note: String = "", val op
                     Chip(fDue?.let(::dayName) ?: "Date", fDue != null, "calendar") { pick = "date" }
                     Chip(fTime?.let(::clockText) ?: "Time", fTime != null, "clock") { pick = "time" }
                     if (meets) { Chip(lenText(dur), true, "timer") { pick = "dur" }; Chip(place.ifEmpty { "Place" }, place.isNotEmpty(), "map-pin") { pick = "place" } }
+                    if (!meets && Spots.all(db.more).isNotEmpty()) Chip(Spots.all(db.more).firstOrNull { it.id == spot }?.let { "At ${it.s("name")}" } ?: "At a place", spot.isNotEmpty(), "map-pin") { pick = "spot" }
                     Chip(if (fP == 4) "Priority" else prioText(fP) + " priority", fP < 4, "flag", if (fP < 4) Prio[fP - 1] else null) { pick = "prio" }
                     Chip(x.project?.let { named?.name ?: "New: $it" } ?: Store.project(proj)?.let { q -> q.name + (db.sections.firstOrNull { it.id == sec }?.let { " / ${it.name}" } ?: "") } ?: "Inbox", x.project != null || picked && proj != null, "folder") { pick = "proj" }
                     Chip(fRep?.let(::repText) ?: "Repeat", fRep != null, "repeat") { pick = "rep" }
@@ -108,6 +109,7 @@ data class Sub(val id: String, val t: String = "", val note: String = "", val op
     when (pick) {
         "date" -> PickDate(fDue, end) { due = it; if (it == null) { time = null; rep = null } }; "time" -> PickTime(fTime, end) { time = it }; "prio" -> PickPrio(fP, end) { p = it }
         "proj" -> PickProject(proj, sec, end) { a, b -> proj = a; sec = b; picked = true }; "rep" -> PickRepeat(fRep, fDue, end) { rep = it }; "rem" -> PickRem(rem, end) { rem = it }
+        "spot" -> Sheet("Remind me at a place", end) { Spots.all(db.more).forEach { p -> Option(p.s("name"), spot == p.id, Spots.icon(p.s("type")), sub = "When you arrive") { spot = if (spot == p.id) "" else p.id; end() } }; Spacer(Modifier.height(14.dp)) }
         "dur" -> PickLen(dur, end) { dur = it }; "place" -> AskName("Place", "Address, room or link", end) { place = it }; "tags" -> PickTags(tags, end) { tags = it }
     }
 }
@@ -148,6 +150,7 @@ data class Sub(val id: String, val t: String = "", val note: String = "", val op
                 if (!t.meets) line("sun", "My day", if (t.day == key || t.due == key) "In today's list" else "Add to today", t.day == key || t.due == key) { if (t.due != key) ch { it.copy(day = if (it.day == key) null else key) } }
                 line("calendar", "Date", t.date?.let { dayName(it) + if (dayName(it).any(Char::isDigit)) "" else ", ${fmt(it, "d MMM")}" } ?: "Set a date", t.due != null) { pick = "date" }
                 line("clock", "Time", t.clock?.let(::clockText) ?: "Set a time", t.time != null) { pick = "time" }
+                if (!t.meets && t.parent == null) Spots.tell(Store.db, t).let { w -> line("map-pin", "At a place", w ?: "Remind me where I am", w != null) { pick = "spot" } }
                 if (t.meets) line("map-pin", "Place", t.place.ifEmpty { "Add a place" }, t.place.isNotEmpty()) { pick = "place" }
                 if (t.meets) { linkIn(t.place, Rich.plain(t.note))?.let { u -> line("video", "Link", "Join the meeting", true, pal.ac) { runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))) }.onFailure { Store.toast = Store.Toast("No app opens this link") } } }
                     val page = Store.db.memos.firstOrNull { it.task == id && it.trash == 0L }; line("notebook-pen", "Notes", if (page == null) "Write meeting notes" else "Open the meeting notes", page != null) { put(); nav.go("note", page?.id ?: Memos.meeting(t.copy(t = title.ifBlank { t.t }))) } }
@@ -174,6 +177,7 @@ data class Sub(val id: String, val t: String = "", val note: String = "", val op
         "prio" -> PickPrio(t.p, end) { n -> ch { it.copy(p = n) } }; "rem" -> PickRem(t.rem, end) { n -> ch { it.copy(rem = n) } }
         "rep" -> PickRepeat(t.rep, t.date, end) { r -> ch { it.copy(rep = r, due = it.due ?: if (r != null) key else null) } }
         "proj" -> PickProject(t.proj, t.sec, end) { a, b -> ch { it.copy(proj = a, sec = b) } }
+        "spot" -> PickSpot(id, end, nav)
         "dur" -> PickLen(t.dur, end) { n -> ch { it.copy(dur = n) } }; "tags" -> PickTags(t.labels, end) { l -> ch { it.copy(labels = l) } }
         "place" -> AskName("Place", "Address, room or link", end, t.place) { x -> ch { it.copy(place = x) } }
         "kind" -> Sheet("Type", end) { Kinds.forEach { (k, n, i) -> Option(n, k == t.kind, i) { ch { it.copy(kind = k, due = it.due ?: if (k != "task") key else null) }; end() } } }
