@@ -9,10 +9,10 @@ object AskAll {
     private fun label(s: String) = s.substringBefore(',').substringBefore('?').substringBefore(" (").trim()
     private fun day(s: String) = runCatching { fmt(LocalDate.parse(s), "EEEE d MMMM yyyy") }.getOrDefault(s)
     private fun clock(s: String) = runCatching { clockText(LocalTime.parse(s)) }.getOrDefault(s)
-    private fun home(i: Item) = when (i.kind) { "lease", "fix", "home", "society", "rate", "client", "listing", "deal", "block" -> "house"; "dealer", "product", "goals", "meet" -> "sales"; "doc" -> "docs"; "loan" -> "loans"; else -> Kinds2[i.kind]?.go ?: "" }
+    private fun home(i: Item) = when (i.kind) { "lease", "fix", "home", "society", "rate", "client", "listing", "deal", "block", "agent" -> "house"; "doctor" -> "medical"; "dealer", "product", "goals", "meet" -> "sales"; "doc" -> "docs"; "loan" -> "loans"; else -> Kinds2[i.kind]?.go ?: "" }
     /** A record in words: each answer behind its question. */
     fun words(i: Item, who: Map<String, String>): String { val k = Kinds2[i.kind] ?: return ""; return (listOf(i.s("code")) + k.f.map { f -> val v = i.s(f.k); if (v.isEmpty()) "" else label(f.label) + ": " + when (f.type) { Is.DATE -> day(v); Is.TIME -> clock(v); Is.MONEY -> money(i.n(f.k)); Is.PICK, Is.MANY -> i.l(f.k).joinToString(", "); Is.WHO -> who[v].orEmpty(); Is.YES -> "yes"; Is.STARS -> "$v stars"; else -> v } }).filter { it.isNotEmpty() }.joinToString("\n") }
-    fun cards(db: Db, lockOn: Boolean): List<Know.Fact> { val m = db.more; val o = ArrayList<Know.Fact>(); fun shut(p: String) = lockOn && p in m.locked
+    fun cards(db: Db, lockOn: Boolean): List<Know.Fact> { val m = db.more; val o = ArrayList<Know.Fact>(); fun shut(p: String) = lockOn && p.isNotEmpty() && p != "docs" && Cards.locked(p, m)
         val med = !(lockOn && m.medLock); val who = m.people.associate { it.id to it.name }; val seen = setOf("know", "index", "clip", "video", "product")
         fun add(icon: String, title: String, text: List<String?>, from: String, go: String, id: String = "") { if (title.isNotBlank()) o += Know.Fact(icon, title, text.filterNotNull().filter { it.isNotBlank() }.joinToString("\n"), from, from, go, id) }
         val pr = db.projects.associate { it.id to it.name }
